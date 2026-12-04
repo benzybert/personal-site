@@ -1,0 +1,38 @@
+body.admin { max-width: 52rem; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: .85rem; }
+.admin h1 { font-size: 1.3rem; }
+.admin h2 { font-size: 1rem; margin-top: 1.8rem; display: flex; gap: .6rem; align-items: baseline; }
+.admin label { display: block; font-weight: 600; margin: .9rem 0 .25rem; font-size: .8rem; }
+.admin input[type=text], .admin input[type=date], .admin input[type=password], .admin select, .admin textarea {
+  width: 100%; padding: .5rem .6rem; font: inherit; color: var(--text); background: var(--bg);
+  border: 1px solid var(--rule); border-radius: 6px;
+}
+.admin textarea { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .85rem; line-height: 1.55; }
+.admin textarea.body { min-height: 26rem; resize: vertical; }
+.admin .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0 1rem; }
+.admin button, .admin .btn {
+  font: inherit; font-weight: 600; padding: .45rem .9rem; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--text); background: var(--text); color: var(--bg); text-decoration: none; display: inline-block;
+}
+.admin .btn.secondary, .admin button.secondary { background: transparent; color: var(--text); }
+.admin button.danger { background: transparent; color: #c0392b; border-color: #c0392b; }
+.admin button.linkish { background: none; border: 0; padding: 0; color: var(--muted); font-weight: 400; text-decoration: underline; }
+.admin button:disabled { opacity: .5; cursor: wait; }
+.admin .actions { display: flex; gap: .6rem; align-items: center; margin-top: 1.2rem; flex-wrap: wrap; }
+.admin .status { color: var(--muted); }
+.admin .status.error { color: #c0392b; }
+.admin .notice { padding: .7rem .9rem; border: 1px solid var(--rule); border-radius: 6px; background: color-mix(in srgb, var(--rule) 25%, transparent); }
+.admin table { width: 100%; border-collapse: collapse; }
+.admin td { padding: .35rem .3rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.admin td.date { color: var(--muted); white-space: nowrap; width: 6.5rem; font-variant-numeric: tabular-nums; }
+.admin .pill { font-size: .7rem; padding: .05rem .4rem; border-radius: 99px; border: 1px solid var(--muted); color: var(--muted); }
+.admin .tabs { display: flex; gap: .4rem; margin-top: .9rem; }
+.admin .tabs button { padding: .25rem .7rem; font-size: .8rem; }
+.admin .preview { border: 1px solid var(--rule); border-radius: 6px; padding: 0 1.2rem; min-height: 26rem; font-family: Charter, Georgia, serif; font-size: 1rem; }
+.admin .idea { border: 1px solid var(--rule); border-radius: 8px; padding: .9rem 1rem; margin: 1rem 0; }
+.admin .idea h3 { margin: .1rem 0 .4rem; font-size: 1rem; }
+.admin .idea ul { margin: .3rem 0; padding-left: 1.2rem; }
+.admin .idea .why { color: var(--muted); margin: .3rem 0; }
+.admin .sources { display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
+.admin .sources label { display: inline-flex; gap: .35rem; font-weight: 400; margin: 0; }
+.admin details pre { max-height: 20rem; white-space: pre-wrap; }
+.admin .tabs button[aria-pressed="true"] { background: var(--text); color: var(--bg); }

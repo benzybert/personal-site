@@ -1,0 +1,38 @@
+---
+import "../styles/site.css";
+import { site } from "../../site.config";
+
+interface Props { title?: string; description?: string; }
+const { title, description = site.tagline } = Astro.props;
+const fullTitle = title ? `${title} · ${site.name}` : site.name;
+const current = "/" + (Astro.url.pathname.split("/")[1] ?? "");
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="alternate" type="application/rss+xml" title={site.name} href="/rss.xml" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="home" href="/">{site.name}</a>
+      <nav>
+        {site.sections.map((s) => (
+          <a href={`/${s.slug}`} aria-current={current === `/${s.slug}` ? "page" : undefined}>/{s.slug}</a>
+        ))}
+        <a href="/now" aria-current={current === "/now" ? "page" : undefined}>/now</a>
+      </nav>
+    </header>
+    <main><slot /></main>
+    <footer class="site-footer">
+      <a href={`mailto:${site.email}`}>{site.email}</a>{" · "}
+      <a href="/rss.xml">rss</a>{" · "}
+      <a href={`https://github.com/${site.github}`}>github</a>
+    </footer>
+  </body>
+</html>

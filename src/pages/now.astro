@@ -1,0 +1,14 @@
+---
+import Base from "../layouts/Base.astro";
+import { getEntry, render } from "astro:content";
+import { fmtDate } from "../lib/content";
+
+const now = await getEntry("pages", "now");
+if (!now) return Astro.redirect("/");
+const { Content } = await render(now);
+---
+<Base title="Now" description="What I'm doing now">
+  <h1>{now.data.title}</h1>
+  {now.data.updated && <p class="meta">Updated {fmtDate(now.data.updated)}</p>}
+  <Content />
+</Base>

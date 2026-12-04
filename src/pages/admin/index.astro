@@ -1,0 +1,55 @@
+---
+export const prerender = false;
+import Admin from "../../layouts/Admin.astro";
+import { site } from "../../../site.config";
+import { getStore } from "../../lib/store";
+import { parseMarkdown } from "../../lib/markdown-file";
+
+let error = "";
+type Row = { path: string; title: string; date: string; draft: boolean };
+const bySection: Record<string, Row[]> = {};
+const store = (() => { try { return getStore(); } catch (e) { error = (e as Error).message; return null; } })();
+
+if (store) {
+  try {
+    const files = await store.list("content");
+    await Promise.all(files.map(async (f) => {
+      const folder = f.path.split("/")[1];
+      const file = await store.read(f.path);
+      if (!file) return;
+      const p = parseMarkdown(file.content);
+      (bySection[folder] ??= []).push({ path: f.path, title: p.title || f.path, date: p.date || p.updated || "", draft: !!p.draft });
+    }));
+    for (const rows of Object.values(bySection)) rows.sort((a, b) => b.date.localeCompare(a.date));
+  } catch (e) { error = (e as Error).message; }
+}
+const groups = [...site.sections.map((s) => ({ slug: s.slug, title: s.title })), { slug: "pages", title: "Pages" }];
+---
+<Admin title="Posts">
+  <h1>Posts</h1>
+  {store && (
+    <p class="status">
+      Saving to {store.kind === "github" ? "GitHub — each save is a commit; the live site rebuilds in about a minute." : "your local ./content folder (no GITHUB_TOKEN set)."}
+    </p>
+  )}
+  {error && <p class="notice status error">{error}</p>}
+
+  {groups.map((g) => (
+    <section>
+      <h2>
+        /{g.slug}
+        {g.slug !== "pages" && <a class="btn secondary" href={`/admin/edit?section=${g.slug}`}>+ new</a>}
+      </h2>
+      {(bySection[g.slug] ?? []).length === 0 ? <p class="status">Nothing yet.</p> : (
+        <table>
+          {(bySection[g.slug] ?? []).map((r) => (
+            <tr>
+              <td class="date">{r.date}</td>
+              <td><a href={`/admin/edit?path=${encodeURIComponent(r.path)}`}>{r.title}</a> {r.draft && <span class="pill">draft</span>}</td>
+            </tr>
+          ))}
+        </table>
+      )}
+    </section>
+  ))}
+</Admin>

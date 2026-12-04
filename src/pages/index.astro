@@ -1,0 +1,41 @@
+---
+import Base from "../layouts/Base.astro";
+import { getEntry, render } from "astro:content";
+import { site } from "../../site.config";
+import { getPosts, urlOf, fmtDate, sectionOf } from "../lib/content";
+
+const home = await getEntry("pages", "home");
+const { Content } = home ? await render(home) : { Content: null };
+const latest = (await getPosts()).slice(0, 8);
+---
+<Base>
+  <h1>{site.name}</h1>
+  <p class="meta">{site.tagline}</p>
+  <div class="lede">{Content && <Content />}</div>
+
+  <dl class="sections">
+    {site.sections.map((s) => (
+      <>
+        <dt><a href={`/${s.slug}`}>/{s.slug}</a></dt>
+        <dd>{s.description}</dd>
+      </>
+    ))}
+    <dt><a href="/now">/now</a></dt>
+    <dd>What I'm focused on at this point in my life.</dd>
+  </dl>
+
+  {latest.length > 0 && (
+    <>
+      <h2>Latest</h2>
+      <ul class="posts">
+        {latest.map((p) => (
+          <li>
+            <time datetime={p.data.date.toISOString()}>{fmtDate(p.data.date)}</time>
+            <a href={urlOf(p)}>{p.data.title}</a>
+            <small class="meta"> · /{sectionOf(p)}</small>
+          </li>
+        ))}
+      </ul>
+    </>
+  )}
+</Base>

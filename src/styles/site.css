@@ -1,0 +1,52 @@
+:root {
+  --text: #1a1a1a;
+  --muted: #6b6b6b;
+  --link: #0645ad;
+  --visited: #5a3696;
+  --bg: #fffefb;
+  --rule: #e6e2d8;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --text: #e8e6e1; --muted: #9a978f; --link: #8ab4f8; --visited: #c58af9; --bg: #141412; --rule: #2e2d29; }
+}
+* { box-sizing: border-box; }
+html { font-size: 19px; }
+body {
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+  max-width: 38rem;
+  font-family: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, serif;
+  line-height: 1.6;
+  color: var(--text);
+  background: var(--bg);
+}
+a { color: var(--link); text-underline-offset: 2px; }
+a:visited { color: var(--visited); }
+h1, h2, h3 { line-height: 1.25; font-weight: 700; }
+h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+h2 { font-size: 1.2rem; margin-top: 2.2rem; }
+img { max-width: 100%; height: auto; }
+blockquote { margin: 1.2rem 0; padding-left: 1rem; border-left: 3px solid var(--rule); color: var(--muted); }
+pre { overflow-x: auto; padding: .8rem; background: color-mix(in srgb, var(--rule) 40%, transparent); font-size: .85rem; }
+code { font-size: .9em; }
+hr { border: 0; border-top: 1px solid var(--rule); margin: 2.5rem 0; }
+
+.site-header { display: flex; flex-wrap: wrap; gap: .3rem 1rem; align-items: baseline; margin-bottom: 2.5rem; font-size: .9rem; }
+.site-header .home { font-weight: 700; color: var(--text); text-decoration: none; margin-right: auto; }
+.site-header nav { display: flex; flex-wrap: wrap; gap: .2rem .9rem; }
+.site-header nav a { color: var(--muted); }
+.site-header nav a[aria-current="page"] { color: var(--text); text-decoration: none; }
+
+.meta { color: var(--muted); font-size: .85rem; margin: 0 0 2rem; }
+.lede { font-size: 1.05rem; }
+
+ul.posts { list-style: none; padding: 0; }
+ul.posts li { margin: 0 0 1.1rem; }
+ul.posts time { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; margin-right: .5rem; }
+ul.posts .summary { display: block; color: var(--muted); font-size: .9rem; }
+
+dl.sections dt { margin-top: 1rem; font-weight: 700; }
+dl.sections dd { margin: 0; color: var(--muted); }
+
+.site-footer { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--rule); color: var(--muted); font-size: .8rem; }
+.site-footer a { color: var(--muted); }

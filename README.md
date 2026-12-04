@@ -1,0 +1,104 @@
+# My personal site
+
+A small, fast, text-first personal website inspired by [sive.rs](https://sive.rs), plus a private admin where you write posts and get writing ideas from your own life (Todoist, Gmail, Calendar, GitHub).
+
+```
+/                    home: intro + sections + latest posts
+/blog  /tea  /fermentations  /problems_i_solve   one folder of markdown each
+/now                 what you're focused on now
+/rss.xml             feed of everything
+/admin               private: write, edit, get ideas
+```
+
+## How it works
+
+- **Every post is a markdown file** in `content/<section>/`. The files live in GitHub, so you own your writing, it has full history, and you can edit it anywhere.
+- **Public pages are static**, so they load instantly and cost nothing to serve.
+- **The admin** (`/admin`, password protected) edits those files through the GitHub API. Each save is a commit, Vercel sees the commit and rebuilds, and the change is live in about a minute.
+- **Ideas** (`/admin/ideas`) collects recent signals from the sources you've connected and asks Claude to find the posts hiding in them. Each idea has a "Start a draft" button.
+
+You can write in three ways, and they all end up in the same place:
+1. In the admin at `/admin`.
+2. In your code editor: edit `content/…/*.md`, then commit and push.
+3. On github.com: open a file and click the pencil icon.
+
+## Run it locally
+
+```bash
+npm install
+```
+
+```bash
+cp .env.example .env   # then set ADMIN_PASSWORD at least
+```
+
+```bash
+npm run dev            # http://localhost:4321, admin at /admin
+```
+
+Locally, with no `GITHUB_TOKEN` set, the admin saves straight into `./content`.
+
+## Make it yours
+
+- **Name, tagline, email, sections:** `site.config.ts`
+- **Home page intro:** `content/pages/home.md` (or in the admin, under Pages)
+- **/now page:** `content/pages/now.md`
+- **Look:** `src/styles/site.css` (a single short file)
+- **The example posts:** delete them or overwrite them
+
+**Add a section** (for example `/books`): add `{ slug: "books", … }` to `site.config.ts` and create `content/books/`. It automatically gets a page, a nav link, RSS entries and admin support.
+
+## Deploy (GitHub + Vercel)
+
+1. Push this folder to a new GitHub repo.
+2. On vercel.com, choose **Add New → Project** and import the repo. No build settings are needed (it detects Astro).
+3. In **Settings → Environment Variables**, add:
+
+| Variable | Required | What |
+|---|---|---|
+| `ADMIN_PASSWORD` | yes | Your admin password. Make it long. |
+| `SESSION_SECRET` | yes | Any random string (`openssl rand -hex 32`). |
+| `GITHUB_TOKEN` | yes | [Fine-grained token](https://github.com/settings/personal-access-tokens/new): only this repo, permission **Contents: Read and write**. |
+| `GITHUB_REPO` | yes | `your-username/your-repo` |
+| `GITHUB_BRANCH` | no | Defaults to `main`. |
+| `ANTHROPIC_API_KEY` | for ideas | From [console.anthropic.com](https://console.anthropic.com). |
+| `TODOIST_API_TOKEN` | no | Todoist → Settings → Integrations → Developer. |
+| `GITHUB_USERNAME` | no | Your public GitHub activity and stars. |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_REFRESH_TOKEN` | no | Gmail and Calendar. See below. |
+
+4. Redeploy, then add your domain under **Settings → Domains** and set `url` in `site.config.ts` to match.
+
+## Connect Google (Gmail + Calendar, read-only)
+
+The admin only reads the **subject and snippet of mail you sent** (the things you keep explaining to people are often the best posts) and the **titles of your recent calendar events**. It never reads recipients or full email bodies.
+
+1. In [Google Cloud Console](https://console.cloud.google.com), create a project, then enable the **Gmail API** and the **Google Calendar API**.
+2. Go to **APIs & Services → OAuth consent screen**, choose External, and add yourself as a test user. Then **Publish app**, so the token doesn't expire after 7 days. Google will warn that the app is unverified; that's fine for an app only you use.
+3. Go to **Credentials → Create credentials → OAuth client ID**, choose **Web application**, and add `https://developers.google.com/oauthplayground` as an authorized redirect URI. Copy the client ID and secret.
+4. Open the [OAuth Playground](https://developers.google.com/oauthplayground). Click ⚙️, tick "Use your own OAuth credentials" and paste the ID and secret. In Step 1, enter these two scopes:
+   `https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.readonly`
+   Authorize, then click **Exchange authorization code for tokens** and copy the **refresh token**.
+5. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REFRESH_TOKEN`.
+
+## Add another life source
+
+Sources live in `src/lib/sources/`. Each one is about 30 lines: a file that exports `{ id, label, needs, configured(), fetch(days) }` and returns a list of `{ title, detail?, date? }`. Add it to `src/lib/sources/index.ts` and it appears on the Ideas page. Good candidates: Notion, Readwise highlights, Strava, Spotify, Pocket, Obsidian (a folder in this repo), and voice memos.
+
+## Privacy
+
+- Sources are **opt-in**: one only runs if you set its env vars, and you can untick it on the Ideas page each time.
+- Nothing from your sources is stored. Each run sends a short list of titles and snippets to Claude, and you can see exactly what was sent under "What was sent to Claude".
+- Claude is told not to put names, money, health or family details into post ideas.
+- `/admin` is marked `noindex`, sessions are signed httpOnly cookies, and POST requests from other origins are rejected.
+
+## Project map
+
+```
+site.config.ts           your name, sections
+content/                 ← your writing (markdown)
+src/pages/               public pages + /admin + /api/admin
+src/lib/store.ts         saves to GitHub (prod) or ./content (local)
+src/lib/sources/         Todoist, Gmail, Calendar, GitHub
+src/lib/suggest.ts       the prompt + Claude call for ideas
+src/styles/site.css      the whole look
+```

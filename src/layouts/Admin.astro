@@ -1,0 +1,28 @@
+---
+import "../styles/site.css";
+import "../styles/admin.css";
+interface Props { title: string; }
+const { title } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{title} · admin</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body class="admin">
+    <header class="site-header">
+      <a class="home" href="/admin">admin</a>
+      <nav>
+        <a href="/admin">posts</a>
+        <a href="/admin/ideas">ideas</a>
+        <a href="/" target="_blank">view site ↗</a>
+        <form method="post" action="/api/admin/logout" style="display:inline"><button class="linkish">log out</button></form>
+      </nav>
+    </header>
+    <main><slot /></main>
+  </body>
+</html>

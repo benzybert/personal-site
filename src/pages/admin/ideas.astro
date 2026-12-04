@@ -1,0 +1,128 @@
+---
+export const prerender = false;
+import Admin from "../../layouts/Admin.astro";
+import { sources } from "../../lib/sources";
+import { env } from "../../lib/env";
+
+const list = sources.map((s) => ({ id: s.id, label: s.label, ok: s.configured(), needs: s.needs }));
+const hasKey = !!env("ANTHROPIC_API_KEY");
+---
+<Admin title="Ideas">
+  <h1>What should I write about?</h1>
+  <p class="status">
+    Pulls recent signals from your life, then asks Claude to find the posts hiding in them.
+    Nothing is stored; only short titles and snippets are sent. Open “what was sent” under the results to check.
+  </p>
+  {!hasKey && <p class="notice">Set <code>ANTHROPIC_API_KEY</code> to enable suggestions.</p>}
+
+  <form id="ideas">
+    <label>Sources</label>
+    <div class="sources">
+      {list.map((s) => (
+        <label title={s.ok ? "" : `Needs: ${s.needs.join(", ")}`}>
+          <input type="checkbox" name="use" value={s.id} checked={s.ok} disabled={!s.ok} />
+          {s.label} {!s.ok && <span class="status">(not connected)</span>}
+        </label>
+      ))}
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="days">Look back</label>
+        <select id="days" name="days">
+          <option value="7">1 week</option>
+          <option value="21" selected>3 weeks</option>
+          <option value="45">6 weeks</option>
+          <option value="90">3 months</option>
+        </select>
+      </div>
+    </div>
+
+    <label for="notes">Anything on your mind? <span class="status">(optional, but it helps a lot)</span></label>
+    <textarea id="notes" name="notes" rows="4" placeholder="e.g. Switched from black tea kombucha to green. Fixed a slow database query at work. Thinking about quitting coffee…"></textarea>
+
+    <div class="actions">
+      <button id="go">Suggest posts</button>
+      <span id="status" class="status"></span>
+    </div>
+  </form>
+
+  <div id="results"></div>
+</Admin>
+
+<script>
+  type Idea = { section: string; title: string; hook: string; why_now: string; outline: string[]; first_line: string };
+  type Result = { ideas: { themes: string[]; suggestions: Idea[] }; signals: Record<string, unknown[]>; errors: Record<string, string> };
+
+  const form = document.getElementById("ideas") as HTMLFormElement;
+  const btn = document.getElementById("go") as HTMLButtonElement;
+  const status = document.getElementById("status")!;
+  const results = document.getElementById("results")!;
+
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...kids: (Node | string)[]) => {
+    const e = Object.assign(document.createElement(tag), props);
+    e.append(...kids);
+    return e;
+  };
+
+  function draftUrl(i: Idea) {
+    const body = `${i.first_line}\n\n<!-- Outline — delete as you write:\n${i.outline.map((o) => `- ${o}`).join("\n")}\n-->\n`;
+    const q = new URLSearchParams({ section: i.section, title: i.title, summary: i.hook, body });
+    return `/admin/edit?${q}`;
+  }
+
+  function render(r: Result) {
+    results.replaceChildren();
+    for (const [src, msg] of Object.entries(r.errors ?? {})) {
+      results.append(el("p", { className: "notice status error" }, `${src}: ${msg}`));
+    }
+    if (r.ideas.themes?.length) {
+      results.append(el("h2", {}, "On your mind lately"), el("p", {}, r.ideas.themes.join(" · ")));
+    }
+    results.append(el("h2", {}, "Post ideas"));
+    for (const i of r.ideas.suggestions) {
+      results.append(
+        el("div", { className: "idea" },
+          el("span", { className: "pill" }, `/${i.section}`),
+          el("h3", {}, i.title),
+          el("p", {}, i.hook),
+          el("p", { className: "why" }, `Why now: ${i.why_now}`),
+          el("ul", {}, ...i.outline.map((o) => el("li", {}, o))),
+          el("p", { className: "why" }, `Opening: “${i.first_line}”`),
+          el("a", { className: "btn secondary", href: draftUrl(i) }, "Start a draft →"),
+        ),
+      );
+    }
+    results.append(
+      el("details", {}, el("summary", {}, "What was sent to Claude"), el("pre", {}, JSON.stringify(r.signals, null, 2))),
+    );
+  }
+
+  const saved = localStorage.getItem("lastIdeas");
+  if (saved) { try { render(JSON.parse(saved)); status.textContent = "Showing your last ideas."; } catch {} }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    btn.disabled = true;
+    status.classList.remove("error");
+    status.textContent = "Reading your sources and thinking… (up to a minute)";
+    try {
+      const res = await fetch("/api/admin/suggest", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ use: fd.getAll("use"), days: Number(fd.get("days")), notes: fd.get("notes") }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? res.statusText);
+      localStorage.setItem("lastIdeas", JSON.stringify({ ...data, signals: {} })); // keep snippets out of storage
+      render(data);
+      status.textContent = "";
+    } catch (err) {
+      status.textContent = (err as Error).message;
+      status.classList.add("error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+</script>

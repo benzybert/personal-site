@@ -1,0 +1,186 @@
+---
+export const prerender = false;
+import Admin from "../../layouts/Admin.astro";
+import { site, sectionSlugs } from "../../../site.config";
+import { getStore } from "../../lib/store";
+import { parseMarkdown } from "../../lib/markdown-file";
+
+const q = Astro.url.searchParams;
+const path = q.get("path");
+let error = "";
+let sha = "";
+let section = q.get("section") ?? sectionSlugs[0];
+let slug = "";
+let f = {
+  title: q.get("title") ?? "",
+  date: new Date().toISOString().slice(0, 10),
+  summary: q.get("summary") ?? "",
+  draft: !path, // new posts start as drafts
+  tags: "",
+  body: q.get("body") ?? "",
+};
+
+if (path) {
+  try {
+    const file = await getStore().read(path);
+    if (!file) error = `Not found: ${path}`;
+    else {
+      const p = parseMarkdown(file.content);
+      sha = file.sha ?? "";
+      section = path.split("/")[1];
+      slug = path.split("/").pop()!.replace(/\.md$/, "");
+      f = { title: p.title, date: p.date, summary: p.summary ?? "", draft: !!p.draft, tags: (p.tags ?? []).join(", "), body: p.body };
+    }
+  } catch (e) { error = (e as Error).message; }
+}
+const isPage = section === "pages";
+---
+<Admin title={path ? `Edit: ${f.title}` : "New post"}>
+  <h1>{path ? "Edit" : "New post"}</h1>
+  {error && <p class="notice status error">{error}</p>}
+
+  <form id="editor" data-original-path={path ?? ""} data-sha={sha} data-page={isPage ? "1" : ""}>
+    <label for="title">Title</label>
+    <input id="title" name="title" type="text" value={f.title} required autofocus={!path} />
+
+    {isPage ? (
+      <input type="hidden" name="section" value="pages" />
+      <input type="hidden" name="slug" value={slug} />
+    ) : (
+      <>
+        <div class="row">
+          <div>
+            <label for="section">Section</label>
+            <select id="section" name="section">
+              {site.sections.map((s) => <option value={s.slug} selected={s.slug === section}>/{s.slug}</option>)}
+            </select>
+          </div>
+          <div>
+            <label for="slug">URL slug</label>
+            <input id="slug" name="slug" type="text" value={slug} placeholder="auto from title" pattern="[a-z0-9][a-z0-9_-]*" />
+          </div>
+          <div>
+            <label for="date">Date</label>
+            <input id="date" name="date" type="date" value={f.date} />
+          </div>
+        </div>
+        <label for="summary">One-line summary <span class="status">(shown in lists)</span></label>
+        <input id="summary" name="summary" type="text" value={f.summary} />
+        <div class="row">
+          <div>
+            <label for="tags">Tags <span class="status">(comma separated)</span></label>
+            <input id="tags" name="tags" type="text" value={f.tags} />
+          </div>
+          <div>
+            <label>&nbsp;</label>
+            <label style="font-weight:400;display:flex;gap:.4rem;align-items:center;margin:0">
+              <input type="checkbox" name="draft" checked={f.draft} /> Draft (hidden from the public site)
+            </label>
+          </div>
+        </div>
+      </>
+    )}
+
+    <div class="tabs">
+      <button type="button" class="secondary" data-tab="write" aria-pressed="true">Write</button>
+      <button type="button" class="secondary" data-tab="preview" aria-pressed="false">Preview</button>
+    </div>
+    <label for="body" class="status" style="font-weight:400">Markdown. Write like you'd tell a friend. ⌘/Ctrl+S saves.</label>
+    <textarea id="body" name="body" class="body">{f.body}</textarea>
+    <div id="preview" class="preview" hidden></div>
+
+    <div class="actions">
+      <button type="submit" id="save">Save</button>
+      <a id="view" class="btn secondary" href={path ? (isPage ? (slug === "home" ? "/" : `/${slug}`) : `/${section}/${slug}`) : "#"} target="_blank" hidden={!path}>View ↗</a>
+      {path && !isPage && <button type="button" class="danger" id="delete">Delete</button>}
+      <span id="status" class="status"></span>
+    </div>
+  </form>
+</Admin>
+
+<script>
+  import { marked } from "marked";
+
+  const form = document.getElementById("editor") as HTMLFormElement;
+  const status = document.getElementById("status")!;
+  const saveBtn = document.getElementById("save") as HTMLButtonElement;
+  const body = document.getElementById("body") as HTMLTextAreaElement;
+  const preview = document.getElementById("preview")!;
+  let dirty = false;
+
+  const setStatus = (msg: string, isError = false) => {
+    status.textContent = msg;
+    status.classList.toggle("error", isError);
+  };
+
+  form.addEventListener("input", () => { dirty = true; setStatus("Unsaved changes"); });
+  window.addEventListener("beforeunload", (e) => { if (dirty) e.preventDefault(); });
+
+  // Tabs: write / preview
+  document.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((btn) =>
+    btn.addEventListener("click", async () => {
+      const showPreview = btn.dataset.tab === "preview";
+      document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      if (showPreview) preview.innerHTML = await marked.parse(body.value);
+      preview.hidden = !showPreview;
+      body.hidden = showPreview;
+    }),
+  );
+
+  async function save() {
+    const fd = new FormData(form);
+    const payload = {
+      originalPath: form.dataset.originalPath || undefined,
+      sha: form.dataset.sha || undefined,
+      section: String(fd.get("section")),
+      slug: String(fd.get("slug") ?? ""),
+      title: String(fd.get("title") ?? ""),
+      date: String(fd.get("date") ?? ""),
+      summary: String(fd.get("summary") ?? ""),
+      tags: String(fd.get("tags") ?? ""),
+      draft: fd.get("draft") === "on",
+      body: body.value,
+    };
+    saveBtn.disabled = true;
+    setStatus("Saving…");
+    try {
+      const res = await fetch("/api/admin/save", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? res.statusText);
+      dirty = false;
+      form.dataset.originalPath = data.path;
+      form.dataset.sha = data.sha ?? "";
+      const slugInput = form.querySelector<HTMLInputElement>("[name=slug]");
+      if (slugInput) slugInput.value = data.path.split("/").pop().replace(/\.md$/, "");
+      const view = document.getElementById("view") as HTMLAnchorElement;
+      view.href = data.url;
+      view.hidden = false;
+      history.replaceState(null, "", `/admin/edit?path=${encodeURIComponent(data.path)}`);
+      setStatus(`Saved ${new Date().toLocaleTimeString()}${payload.draft ? " (draft)" : ""}`);
+    } catch (e) {
+      setStatus((e as Error).message, true);
+    } finally {
+      saveBtn.disabled = false;
+    }
+  }
+
+  form.addEventListener("submit", (e) => { e.preventDefault(); save(); });
+  document.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); save(); }
+  });
+
+  document.getElementById("delete")?.addEventListener("click", async () => {
+    if (!confirm("Delete this post? (It stays in your git history.)")) return;
+    const res = await fetch("/api/admin/delete", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ path: form.dataset.originalPath, sha: form.dataset.sha || undefined }),
+    });
+    if (res.ok) { dirty = false; location.href = "/admin"; }
+    else setStatus((await res.json()).error, true);
+  });
+</script>

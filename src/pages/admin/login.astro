@@ -1,0 +1,17 @@
+---
+export const prerender = false;
+import Admin from "../../layouts/Admin.astro";
+import { env } from "../../lib/env";
+const failed = Astro.url.searchParams.has("failed");
+const configured = !!env("ADMIN_PASSWORD");
+---
+<Admin title="Log in">
+  <h1>Log in</h1>
+  {!configured && <p class="notice">Set <code>ADMIN_PASSWORD</code> in your environment (.env locally, or Vercel project settings) to enable the admin.</p>}
+  {failed && <p class="status error">Wrong password.</p>}
+  <form method="post" action="/api/admin/login" style="max-width:20rem">
+    <label for="pw">Password</label>
+    <input id="pw" type="password" name="password" autocomplete="current-password" autofocus required />
+    <div class="actions"><button>Log in</button></div>
+  </form>
+</Admin>

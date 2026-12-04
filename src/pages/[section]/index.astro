@@ -1,0 +1,28 @@
+---
+import Base from "../../layouts/Base.astro";
+import { site, type Section } from "../../../site.config";
+import { getPosts, urlOf, fmtDate } from "../../lib/content";
+
+export function getStaticPaths() {
+  return site.sections.map((s) => ({ params: { section: s.slug }, props: { section: s } }));
+}
+const { section } = Astro.props as { section: Section };
+const posts = await getPosts(section.slug);
+---
+<Base title={section.title} description={section.description}>
+  <h1>{section.title}</h1>
+  <p class="meta">{section.description}</p>
+  {posts.length === 0 ? (
+    <p>Nothing here yet.</p>
+  ) : (
+    <ul class="posts">
+      {posts.map((p) => (
+        <li>
+          <time datetime={p.data.date.toISOString()}>{fmtDate(p.data.date)}</time>
+          <a href={urlOf(p)}>{p.data.title}</a>
+          {p.data.summary && <span class="summary">{p.data.summary}</span>}
+        </li>
+      ))}
+    </ul>
+  )}
+</Base>

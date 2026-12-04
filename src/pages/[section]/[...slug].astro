@@ -1,0 +1,31 @@
+---
+import Base from "../../layouts/Base.astro";
+import { render } from "astro:content";
+import { site, getSection } from "../../../site.config";
+import { getPosts, sectionOf, slugOf, fmtDate, type Post } from "../../lib/content";
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return posts.map((post) => ({
+    params: { section: sectionOf(post), slug: slugOf(post) },
+    props: { post },
+  }));
+}
+const { post } = Astro.props as { post: Post };
+const section = getSection(sectionOf(post))!;
+const { Content } = await render(post);
+---
+<Base title={post.data.title} description={post.data.summary}>
+  <article>
+    <h1>{post.data.title}</h1>
+    <p class="meta">
+      <time datetime={post.data.date.toISOString()}>{fmtDate(post.data.date)}</time>
+      · <a href={`/${section.slug}`}>/{section.slug}</a>
+    </p>
+    <Content />
+  </article>
+  <hr />
+  <p class="meta">
+    Thoughts? <a href={`mailto:${site.email}?subject=${encodeURIComponent("Re: " + post.data.title)}`}>Email me</a> — I read everything.
+  </p>
+</Base>
