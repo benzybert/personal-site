@@ -19,8 +19,8 @@ const { Content } = await render(post);
   <article>
     <h1>{post.data.title}</h1>
     <p class="meta">
-      <time datetime={post.data.date.toISOString()}>{fmtDate(post.data.date)}</time>
-      · <a href={`/${section.slug}`}>/{section.slug}</a>
+      <time datetime={post.data.date.toISOString()}>{fmtDate(post.data.date)}</time>{" · "}
+      <a href={`/${section.slug}`}>/{section.slug}</a>
     </p>
     <Content />
   </article>

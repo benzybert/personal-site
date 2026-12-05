@@ -1,0 +1,12 @@
+---
+import Base from "../layouts/Base.astro";
+import { site } from "../../site.config";
+---
+<Base title="Not found">
+  <h1>Not found</h1>
+  <p>There's nothing at this address. It may have moved, or never existed.</p>
+  <p>Try the <a href="/">home page</a>, or one of these:</p>
+  <ul>
+    {site.sections.map((s) => <li><a href={`/${s.slug}`}>/{s.slug}</a> — {s.description}</li>)}
+  </ul>
+</Base>
