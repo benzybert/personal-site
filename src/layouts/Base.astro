@@ -34,6 +34,7 @@ const current = "/" + (Astro.url.pathname.split("/")[1] ?? "");
       <a href="/rss.xml">rss</a>{" · "}
       <a href={`https://github.com/${site.github}`}>github</a>
       {site.links.map((l) => <>{" · "}<a href={l.url} rel="noopener">{l.label}</a></>)}
+      {" · "}<a href="/admin" rel="nofollow">admin</a>
     </footer>
   </body>
 </html>

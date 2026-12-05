@@ -17,9 +17,7 @@ export const site = {
 
   // Extra links shown in the footer of every page. Add as many as you like.
   links: [
-    // Replace with your own share link if you have one. Note: Oura's web
-    // dashboard is private, so visitors without your login will see a sign-in page.
-    { label: "oura", url: "https://cloud.ouraring.com/dashboard" },
+    { label: "oura dashboard", url: "https://oura-care-platform.vercel.app" },
   ],
 
   sections: [
