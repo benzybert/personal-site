@@ -10,7 +10,7 @@ export type Section = {
 
 export const site = {
   name: "Your Name",
-  url: "https://example.com", // your final domain, used for RSS + canonical links
+  url: "https://personal-site-seven-beta-93.vercel.app", // change when you add your own domain, used for RSS + canonical links
   tagline: "I write about what I learn, brew, and fix.",
   email: "you@example.com",
   github: "your-github-username",

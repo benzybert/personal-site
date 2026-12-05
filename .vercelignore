@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+dist
+.astro
+.vercel/output
+screenshots
+node_modules
