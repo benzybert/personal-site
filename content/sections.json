@@ -18,5 +18,10 @@
     "slug": "problems_i_solve",
     "title": "Problems I solve",
     "description": "Real problems, how I approached them, and what worked."
+  },
+  {
+    "slug": "zz_test",
+    "title": "Zz test section",
+    "description": "Temporary — testing the sections admin."
   }
 ]
