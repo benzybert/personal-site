@@ -1,12 +1,11 @@
 // Shared create/update/list logic for posts, used by the admin editor and the
 // assistant API (/api/v1), so both write files the same way.
-import { sectionSlugs } from "../../site.config";
 import { getStore, assertContentPath } from "./store";
 import { parseMarkdown, serializeMarkdown, slugify } from "./markdown-file";
+import { liveSlugs } from "./sections";
+import { HttpError } from "./errors";
 
-export class HttpError extends Error {
-  constructor(public status: number, message: string) { super(message); }
-}
+export { HttpError };
 
 export type SaveInput = {
   originalPath?: string; // set when editing an existing file
@@ -28,6 +27,7 @@ export const publicUrl = (section: string, slug: string) =>
 
 export async function savePost(b: SaveInput, via: string): Promise<SaveResult> {
   const isPage = b.section === "pages";
+  const sectionSlugs = isPage ? [] : await liveSlugs();
   if (!isPage && !sectionSlugs.includes(b.section)) {
     throw new HttpError(400, `Unknown section "${b.section}". Use one of: ${sectionSlugs.join(", ")}`);
   }

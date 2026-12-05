@@ -1,55 +1,143 @@
 ---
 export const prerender = false;
 import Admin from "../../layouts/Admin.astro";
-import { site } from "../../../site.config";
 import { getStore } from "../../lib/store";
+import { getLiveSections } from "../../lib/sections";
 import { parseMarkdown } from "../../lib/markdown-file";
+import { sources } from "../../lib/sources";
+import { env } from "../../lib/env";
 
 let error = "";
-type Row = { path: string; title: string; date: string; draft: boolean };
-const bySection: Record<string, Row[]> = {};
+type Row = { path: string; folder: string; title: string; date: string; draft: boolean };
+const rows: Row[] = [];
+const { sections } = await getLiveSections();
 const store = (() => { try { return getStore(); } catch (e) { error = (e as Error).message; return null; } })();
 
 if (store) {
   try {
     const files = await store.list("content");
     await Promise.all(files.map(async (f) => {
-      const folder = f.path.split("/")[1];
       const file = await store.read(f.path);
       if (!file) return;
       const p = parseMarkdown(file.content);
-      (bySection[folder] ??= []).push({ path: f.path, title: p.title || f.path, date: p.date || p.updated || "", draft: !!p.draft });
+      rows.push({ path: f.path, folder: f.path.split("/")[1], title: p.title || f.path, date: p.date || p.updated || "", draft: !!p.draft });
     }));
-    for (const rows of Object.values(bySection)) rows.sort((a, b) => b.date.localeCompare(a.date));
+    rows.sort((a, b) => b.date.localeCompare(a.date));
   } catch (e) { error = (e as Error).message; }
 }
-const groups = [...site.sections.map((s) => ({ slug: s.slug, title: s.title })), { slug: "pages", title: "Pages" }];
+
+const posts = rows.filter((r) => r.folder !== "pages");
+const drafts = posts.filter((r) => r.draft);
+const published = posts.filter((r) => !r.draft);
+const pages = rows.filter((r) => r.folder === "pages");
+const known = new Set(sections.map((s) => s.slug));
+const orphans = [...new Set(posts.map((r) => r.folder))].filter((f) => !known.has(f));
+
+const last = published[0]?.date;
+const daysSince = last ? Math.floor((Date.now() - new Date(last).getTime()) / 86_400_000) : null;
+const short = (l: string) => l.split(" (")[0];
+const connected = sources.filter((s) => s.configured()).map((s) => short(s.label));
+const notConnected = sources.filter((s) => !s.configured()).map((s) => short(s.label));
+const hasClaude = !!env("ANTHROPIC_API_KEY");
+const editUrl = (p: string) => `/admin/edit?path=${encodeURIComponent(p)}`;
 ---
-<Admin title="Posts">
-  <h1>Posts</h1>
-  {store && (
-    <p class="status">
-      Saving to {store.kind === "github" ? "GitHub — each save is a commit; the live site rebuilds in about a minute." : "your local ./content folder (no GITHUB_TOKEN set)."}
-    </p>
-  )}
+<Admin title="Home">
+  <div class="dash-head">
+    <h1>Hi.</h1>
+    <div class="quick">
+      <a class="btn" href="/admin/edit">✎ New post</a>
+      <a class="btn secondary" href="/admin/ideas">💡 What should I write?</a>
+    </div>
+  </div>
   {error && <p class="notice status error">{error}</p>}
 
-  {groups.map((g) => (
+  <div class="stats">
+    <div class="stat"><b>{published.length}</b><span>published</span></div>
+    <div class="stat"><b>{drafts.length}</b><span>draft{drafts.length === 1 ? "" : "s"}</span></div>
+    <div class="stat"><b>{sections.length}</b><span>sections</span></div>
+    <div class="stat"><b>{daysSince === null ? "—" : daysSince === 0 ? "today" : `${daysSince}d`}</b><span>since last post</span></div>
+  </div>
+
+  {daysSince !== null && daysSince > 14 && (
+    <p class="notice">It's been {daysSince} days since your last post. <a href="/admin/ideas">Get a few ideas →</a></p>
+  )}
+
+  {drafts.length > 0 && (
     <section>
-      <h2>
-        /{g.slug}
-        {g.slug !== "pages" && <a class="btn secondary" href={`/admin/edit?section=${g.slug}`}>+ new</a>}
-      </h2>
-      {(bySection[g.slug] ?? []).length === 0 ? <p class="status">Nothing yet.</p> : (
-        <table>
-          {(bySection[g.slug] ?? []).map((r) => (
-            <tr>
-              <td class="date">{r.date}</td>
-              <td><a href={`/admin/edit?path=${encodeURIComponent(r.path)}`}>{r.title}</a> {r.draft && <span class="pill">draft</span>}</td>
-            </tr>
-          ))}
-        </table>
-      )}
+      <h2>Drafts waiting for you</h2>
+      <table>
+        {drafts.map((r) => (
+          <tr>
+            <td class="date">{r.date}</td>
+            <td><a href={editUrl(r.path)}>{r.title}</a> <span class="pill">/{r.folder}</span></td>
+            <td class="right"><a class="btn secondary small" href={editUrl(r.path)}>Finish →</a></td>
+          </tr>
+        ))}
+      </table>
     </section>
-  ))}
+  )}
+
+  {orphans.length > 0 && (
+    <p class="notice status error">
+      {orphans.map((o) => <><code>content/{o}/</code>{" "}</>)} has posts but isn't a section, so they don't show on the site.
+      <a href="/admin/sections">Add it as a section</a> or open the posts below and move them.
+    </p>
+  )}
+
+  <section>
+    <h2>Posts by section <a class="btn secondary small" href="/admin/sections">Manage sections</a></h2>
+    <div class="section-grid">
+      {[...sections.map((s) => ({ slug: s.slug, title: s.title, orphan: false })), ...orphans.map((o) => ({ slug: o, title: o, orphan: true }))].map((g) => {
+        const list = posts.filter((r) => r.folder === g.slug);
+        return (
+          <details class="card section-card" open={list.length > 0 && list.length <= 5}>
+            <summary>
+              <span><b>{g.title}</b> <span class="status">/{g.slug}{g.orphan && " · not a section"}</span></span>
+              <span class="count">{list.length}</span>
+            </summary>
+            {list.length === 0 ? <p class="status">Nothing yet.</p> : (
+              <table>
+                {list.map((r) => (
+                  <tr>
+                    <td class="date">{r.date}</td>
+                    <td><a href={editUrl(r.path)}>{r.title}</a> {r.draft && <span class="pill">draft</span>}</td>
+                  </tr>
+                ))}
+              </table>
+            )}
+            {!g.orphan && <p><a href={`/admin/edit?section=${g.slug}`}>+ New in {g.title}</a></p>}
+          </details>
+        );
+      })}
+    </div>
+  </section>
+
+  <section>
+    <h2>Pages</h2>
+    <table>
+      {pages.map((r) => (
+        <tr>
+          <td class="date">{r.date}</td>
+          <td><a href={editUrl(r.path)}>{r.title}</a> <span class="status">/{r.path.split("/").pop()!.replace(/\.md$/, "").replace(/^home$/, "")}</span></td>
+        </tr>
+      ))}
+    </table>
+  </section>
+
+  <section>
+    <h2>Setup</h2>
+    <ul class="checklist">
+      <li class={store?.kind === "github" ? "ok" : "todo"}>
+        {store?.kind === "github" ? "Saving to GitHub. Each save is a commit and the site rebuilds in about a minute." : "Saving to the local ./content folder (no GITHUB_TOKEN)."}
+      </li>
+      <li class={hasClaude ? "ok" : "todo"}>{hasClaude ? "Claude is connected for writing ideas." : "Set ANTHROPIC_API_KEY to get writing ideas."}</li>
+      <li class={connected.length ? "ok" : "todo"}>
+        Life sources: {connected.length ? connected.join(", ") : "none yet"}.
+        {notConnected.length > 0 && <span class="status"> Not connected: {notConnected.join(", ")}.</span>}
+      </li>
+      <li class={env("PUBLISH_TOKEN") ? "ok" : "todo"}>
+        {env("PUBLISH_TOKEN") ? "The assistant API is on: assistants can send drafts to /api/v1/posts." : "Assistant API is off (set PUBLISH_TOKEN)."}
+      </li>
+    </ul>
+  </section>
 </Admin>

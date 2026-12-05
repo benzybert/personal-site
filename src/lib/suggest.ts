@@ -1,11 +1,12 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { site, sectionSlugs } from "../../site.config";
+import type { Section } from "../../site.config";
+import { getLiveSections } from "./sections";
 import { env } from "./env";
 import type { Signal } from "./sources";
 
-export const IdeasSchema = z.object({
+const ideasSchema = (sectionSlugs: [string, ...string[]]) => z.object({
   themes: z.array(z.string()).describe("3-5 short phrases: what seems to be on this person's mind lately"),
   suggestions: z.array(
     z.object({
@@ -18,7 +19,7 @@ export const IdeasSchema = z.object({
     }),
   ),
 });
-export type Ideas = z.infer<typeof IdeasSchema>;
+export type Ideas = z.infer<ReturnType<typeof ideasSchema>>;
 
 const SYSTEM = `You help one person decide what to write next on their personal website.
 
@@ -46,7 +47,9 @@ export async function suggestIdeas(input: {
   if (!apiKey && env("VERCEL")) throw new Error("Set ANTHROPIC_API_KEY to get writing ideas.");
   const client = new Anthropic(apiKey ? { apiKey } : {});
 
-  const sections = site.sections.map((s) => `- /${s.slug}: ${s.title} — ${s.description}`).join("\n");
+  const live: Section[] = (await getLiveSections()).sections;
+  const IdeasSchema = ideasSchema(live.map((s) => s.slug) as [string, ...string[]]);
+  const sections = live.map((s) => `- /${s.slug}: ${s.title} — ${s.description}`).join("\n");
   const signalText = Object.entries(input.signals)
     .map(([src, items]) =>
       `## ${src}\n` + items.map((i) => `- ${i.date ? `[${i.date}] ` : ""}${i.title}${i.detail ? ` — ${i.detail}` : ""}`).join("\n"),

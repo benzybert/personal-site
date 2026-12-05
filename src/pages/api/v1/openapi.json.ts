@@ -1,10 +1,12 @@
 export const prerender = false;
 import type { APIRoute } from "astro";
-import { site, sectionSlugs } from "../../../../site.config";
+import { site } from "../../../../site.config";
+import { liveSlugs } from "../../../lib/sections";
 
 // Public description of the API so an assistant can configure itself. Contains no secrets.
-export const GET: APIRoute = ({ url }) =>
-  Response.json({
+export const GET: APIRoute = async ({ url }) => {
+  const sectionSlugs = await liveSlugs();
+  return Response.json({
     openapi: "3.1.0",
     info: {
       title: `${site.name} — writing API`,
@@ -48,3 +50,4 @@ export const GET: APIRoute = ({ url }) =>
       },
     },
   });
+};

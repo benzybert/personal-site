@@ -6,6 +6,8 @@ import { env } from "./env";
 
 export type FileInfo = { path: string; sha?: string };
 export type FileContent = { path: string; content: string; sha?: string };
+/** One file in a multi-file commit: content to write it, null to delete it. */
+export type Change = { path: string; content: string | null };
 
 export interface Store {
   kind: "github" | "local";
@@ -13,6 +15,8 @@ export interface Store {
   read(file: string): Promise<FileContent | null>;
   write(file: string, content: string, message: string, sha?: string): Promise<string | undefined>; // returns new sha
   remove(file: string, message: string, sha?: string): Promise<void>;
+  /** Write and delete several files as a single commit (one redeploy). */
+  commit(changes: Change[], message: string): Promise<void>;
 }
 
 /** Only allow paths like content/<folder>/<name>.md */
@@ -80,6 +84,38 @@ class GitHubStore implements Store {
     });
     if (!res.ok) throw new Error(`GitHub delete failed: ${res.status} ${await res.text()}`);
   }
+
+  private async json<T>(url: string, init?: RequestInit): Promise<T> {
+    const res = await this.gh(url, init);
+    if (!res.ok) throw new Error(`GitHub ${init?.method ?? "GET"} ${url} failed: ${res.status} ${await res.text()}`);
+    return (await res.json()) as T;
+  }
+
+  async commit(changes: Change[], message: string) {
+    const ref = await this.json<{ object: { sha: string } }>(`/git/ref/heads/${encodeURIComponent(this.branch)}`);
+    const parent = await this.json<{ tree: { sha: string } }>(`/git/commits/${ref.object.sha}`);
+    const tree = await this.json<{ sha: string }>(`/git/trees`, {
+      method: "POST",
+      body: JSON.stringify({
+        base_tree: parent.tree.sha,
+        tree: changes.map((c) =>
+          c.content === null
+            ? { path: c.path, mode: "100644", type: "blob", sha: null }
+            : { path: c.path, mode: "100644", type: "blob", content: c.content },
+        ),
+      }),
+    });
+    const commit = await this.json<{ sha: string }>(`/git/commits`, {
+      method: "POST",
+      body: JSON.stringify({ message, tree: tree.sha, parents: [ref.object.sha] }),
+    });
+    const res = await this.gh(`/git/refs/heads/${encodeURIComponent(this.branch)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ sha: commit.sha }),
+    });
+    if (res.status === 422) throw new Error("Someone else saved at the same moment. Reload and try again.");
+    if (!res.ok) throw new Error(`GitHub commit failed: ${res.status} ${await res.text()}`);
+  }
 }
 
 class LocalStore implements Store {
@@ -109,6 +145,12 @@ class LocalStore implements Store {
   }
   async remove(file: string) {
     await fs.rm(this.abs(file), { force: true });
+  }
+  async commit(changes: Change[]) {
+    for (const c of changes) {
+      if (c.content === null) await this.remove(c.path);
+      else await this.write(c.path, c.content);
+    }
   }
 }
 

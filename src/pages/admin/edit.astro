@@ -1,7 +1,7 @@
 ---
 export const prerender = false;
 import Admin from "../../layouts/Admin.astro";
-import { site, sectionSlugs } from "../../../site.config";
+import { getLiveSections } from "../../lib/sections";
 import { getStore } from "../../lib/store";
 import { parseMarkdown } from "../../lib/markdown-file";
 
@@ -9,7 +9,8 @@ const q = Astro.url.searchParams;
 const path = q.get("path");
 let error = "";
 let sha = "";
-let section = q.get("section") ?? sectionSlugs[0];
+const { sections } = await getLiveSections();
+let section = q.get("section") ?? sections[0].slug;
 let slug = "";
 let f = {
   title: q.get("title") ?? "",
@@ -34,6 +35,8 @@ if (path) {
   } catch (e) { error = (e as Error).message; }
 }
 const isPage = section === "pages";
+// A post in a folder that is no longer a section can still be opened and moved.
+const options = sections.some((s) => s.slug === section) || isPage ? sections : [...sections, { slug: section, title: `${section} (not a section)`, description: "" }];
 ---
 <Admin title={path ? `Edit: ${f.title}` : "New post"}>
   <h1>{path ? "Edit" : "New post"}</h1>
@@ -52,7 +55,7 @@ const isPage = section === "pages";
           <div>
             <label for="section">Section</label>
             <select id="section" name="section">
-              {site.sections.map((s) => <option value={s.slug} selected={s.slug === section}>/{s.slug}</option>)}
+              {options.map((s) => <option value={s.slug} selected={s.slug === section}>{s.title} (/{s.slug})</option>)}
             </select>
           </div>
           <div>

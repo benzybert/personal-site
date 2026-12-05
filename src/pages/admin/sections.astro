@@ -1,0 +1,201 @@
+---
+export const prerender = false;
+import Admin from "../../layouts/Admin.astro";
+import { getStore } from "../../lib/store";
+import { getLiveSections, RESERVED } from "../../lib/sections";
+
+let error = "";
+const { sections, sha } = await getLiveSections();
+const counts: Record<string, number> = {};
+let kind = "local";
+try {
+  const store = getStore();
+  kind = store.kind;
+  for (const f of await store.list("content")) {
+    const folder = f.path.split("/")[1];
+    counts[folder] = (counts[folder] ?? 0) + 1;
+  }
+} catch (e) { error = (e as Error).message; }
+
+const data = { sections: sections.map((s) => ({ ...s, count: counts[s.slug] ?? 0, existing: true })), sha: sha ?? "", reserved: RESERVED };
+---
+<Admin title="Sections">
+  <h1>Sections</h1>
+  <p class="status">
+    Each section is a part of your site with its own page and nav link, like <code>/tea</code>.
+    Add, rename, reorder or remove them here, then press <b>Save</b>.
+    {kind === "github" && "The live site updates in about a minute."}
+  </p>
+  {error && <p class="notice status error">{error}</p>}
+
+  <div id="list" class="sections-list"></div>
+
+  <details class="add-section" id="add">
+    <summary class="btn secondary">+ Add a section</summary>
+    <div class="card">
+      <div class="row">
+        <div>
+          <label for="new-title">Title</label>
+          <input id="new-title" type="text" placeholder="Books" maxlength="60" />
+        </div>
+        <div>
+          <label for="new-slug">URL <span class="status">(auto from title)</span></label>
+          <div class="slug-input"><span>/</span><input id="new-slug" type="text" placeholder="books" maxlength="40" /></div>
+        </div>
+      </div>
+      <label for="new-desc">One-line description</label>
+      <input id="new-desc" type="text" placeholder="What I read and what stuck." maxlength="200" />
+      <div class="actions"><button type="button" id="add-btn" class="secondary">Add to list</button><span id="add-status" class="status error"></span></div>
+    </div>
+  </details>
+
+  <div class="actions sticky-save">
+    <button id="save" disabled>Save</button>
+    <button id="reset" class="secondary" type="button" disabled>Undo changes</button>
+    <span id="status" class="status"></span>
+  </div>
+
+  <script type="application/json" id="data" set:html={JSON.stringify(data)} />
+</Admin>
+
+<script>
+  type Row = { slug: string; title: string; description: string; count: number; existing: boolean; removed?: boolean; moveTo?: string };
+  const initial = JSON.parse(document.getElementById("data")!.textContent!) as { sections: Row[]; sha: string; reserved: string[] };
+  let rows: Row[] = structuredClone(initial.sections);
+  let saved = false;
+
+  const list = document.getElementById("list")!;
+  const save = document.getElementById("save") as HTMLButtonElement;
+  const reset = document.getElementById("reset") as HTMLButtonElement;
+  const status = document.getElementById("status")!;
+
+  const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  const dirty = () => JSON.stringify(rows) !== JSON.stringify(initial.sections);
+
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: (Node | string | false | null | undefined)[]) => {
+    const e = Object.assign(document.createElement(tag), props);
+    e.append(...kids.filter((k): k is Node | string => !!k));
+    return e;
+  };
+
+  function render() {
+    list.replaceChildren();
+    const live = rows.filter((r) => !r.removed);
+    rows.forEach((r, i) => {
+      const card = el("div", { className: `card section-row${r.removed ? " removed" : ""}` });
+      const up = el("button", { type: "button", className: "secondary icon", title: "Move up", textContent: "↑", disabled: i === 0 || r.removed });
+      const down = el("button", { type: "button", className: "secondary icon", title: "Move down", textContent: "↓", disabled: i === rows.length - 1 || r.removed });
+      up.onclick = () => { [rows[i - 1], rows[i]] = [rows[i], rows[i - 1]]; render(); };
+      down.onclick = () => { [rows[i + 1], rows[i]] = [rows[i], rows[i + 1]]; render(); };
+
+      const title = el("input", { type: "text", value: r.title, maxLength: 60, disabled: r.removed, ariaLabel: "Title" });
+      title.oninput = () => { r.title = title.value; update(); };
+      const desc = el("input", { type: "text", value: r.description, maxLength: 200, disabled: r.removed, placeholder: "One-line description", ariaLabel: "Description" });
+      desc.oninput = () => { r.description = desc.value; update(); };
+
+      const meta = el("div", { className: "status" },
+        el("code", {}, `/${r.slug}`), " · ",
+        r.existing ? `${r.count} post${r.count === 1 ? "" : "s"}` : "new",
+        r.existing && !r.removed && " · ", r.existing && !r.removed && el("a", { href: `/${r.slug}`, target: "_blank" }, "view ↗"),
+      );
+
+      const del = el("button", { type: "button", className: r.removed ? "secondary" : "danger", textContent: r.removed ? "Undo remove" : "Remove" });
+      del.onclick = () => {
+        if (!r.existing) { rows.splice(i, 1); }
+        else { r.removed = !r.removed; if (!r.removed) delete r.moveTo; }
+        render();
+      };
+
+      let move: Node | null = null;
+      if (r.removed && r.count > 0) {
+        const others = live.filter((o) => o.slug !== r.slug);
+        const sel = el("select", {}, el("option", { value: "", textContent: "Choose a section…" }),
+          ...others.map((o) => el("option", { value: o.slug, textContent: `${o.title} (/${o.slug})`, selected: r.moveTo === o.slug })));
+        sel.onchange = () => { r.moveTo = sel.value || undefined; update(); };
+        move = el("div", { className: "move" }, `Its ${r.count} post${r.count === 1 ? "" : "s"} will move to: `, sel);
+      } else if (r.removed) {
+        move = el("div", { className: "status" }, "Will be removed when you save.");
+      }
+
+      card.append(
+        el("div", { className: "order" }, up, down),
+        el("div", { className: "fields" }, title, desc, meta, move),
+        el("div", { className: "del" }, del),
+      );
+      list.append(card);
+    });
+    update();
+  }
+
+  function problem(): string {
+    const live = rows.filter((r) => !r.removed);
+    if (!live.length) return "Keep at least one section.";
+    for (const r of live) if (!r.title.trim()) return `/${r.slug} needs a title.`;
+    for (const r of rows) if (r.removed && r.count > 0 && !r.moveTo) return `Choose where /${r.slug}'s posts should go.`;
+    for (const r of rows) if (r.removed && r.moveTo && !live.some((l) => l.slug === r.moveTo)) return `Choose where /${r.slug}'s posts should go.`;
+    return "";
+  }
+
+  function update() {
+    const d = dirty();
+    const p = problem();
+    save.disabled = !d || !!p;
+    reset.disabled = !d;
+    status.classList.toggle("error", !!p && d);
+    status.textContent = d ? (p || "Unsaved changes.") : "";
+  }
+
+  // Add a section
+  const nt = document.getElementById("new-title") as HTMLInputElement;
+  const ns = document.getElementById("new-slug") as HTMLInputElement;
+  const nd = document.getElementById("new-desc") as HTMLInputElement;
+  const addStatus = document.getElementById("add-status")!;
+  let slugTouched = false;
+  nt.oninput = () => { if (!slugTouched) ns.value = slugify(nt.value); };
+  ns.oninput = () => { slugTouched = true; };
+  document.getElementById("add-btn")!.onclick = () => {
+    const slug = (ns.value || slugify(nt.value)).trim().toLowerCase();
+    const titleV = nt.value.trim();
+    addStatus.textContent = "";
+    if (!titleV) return (addStatus.textContent = "Give it a title.");
+    if (!/^[a-z0-9][a-z0-9_-]*$/.test(slug)) return (addStatus.textContent = "The URL can only use lowercase letters, numbers, - and _.");
+    if (initial.reserved.includes(slug)) return (addStatus.textContent = `/${slug} is already used by the site.`);
+    if (rows.some((r) => r.slug === slug)) return (addStatus.textContent = `/${slug} already exists.`);
+    rows.push({ slug, title: titleV, description: nd.value.trim(), count: 0, existing: false });
+    nt.value = ns.value = nd.value = ""; slugTouched = false;
+    (document.getElementById("add") as HTMLDetailsElement).open = false;
+    render();
+  };
+
+  reset.onclick = () => { rows = structuredClone(initial.sections); render(); };
+
+  save.onclick = async () => {
+    save.disabled = true;
+    status.classList.remove("error");
+    status.textContent = "Saving…";
+    try {
+      const moveTo = Object.fromEntries(rows.filter((r) => r.removed && r.moveTo).map((r) => [r.slug, r.moveTo!]));
+      const res = await fetch("/api/admin/sections", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          sha: initial.sha || undefined,
+          sections: rows.filter((r) => !r.removed).map(({ slug, title, description }) => ({ slug, title, description })),
+          moveTo,
+        }),
+      });
+      const out = await res.json();
+      if (!res.ok) throw new Error(out.error ?? res.statusText);
+      status.textContent = out.live ? "Saved. The live site updates in about a minute." : "Saved.";
+      saved = true;
+      setTimeout(() => location.reload(), 1200);
+    } catch (err) {
+      status.textContent = (err as Error).message;
+      status.classList.add("error");
+      save.disabled = false;
+    }
+  };
+
+  window.addEventListener("beforeunload", (e) => { if (dirty() && !saved) e.preventDefault(); });
+  render();
+</script>

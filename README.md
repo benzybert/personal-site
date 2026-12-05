@@ -40,13 +40,14 @@ Locally, with no `GITHUB_TOKEN` set, the admin saves straight into `./content`.
 
 ## Make it yours
 
-- **Name, tagline, email, sections:** `site.config.ts`
+- **Name, tagline, email:** `site.config.ts`
+- **Sections:** in the admin at `/admin/sections` (add, rename, reorder, remove). They're stored in `content/sections.json`.
 - **Home page intro:** `content/pages/home.md` (or in the admin, under Pages)
 - **/now page:** `content/pages/now.md`
 - **Look:** `src/styles/site.css` (a single short file)
 - **The example posts:** delete them or overwrite them
 
-**Add a section** (for example `/books`): add `{ slug: "books", … }` to `site.config.ts` and create `content/books/`. It automatically gets a page, a nav link, RSS entries and admin support.
+**Add a section** (for example `/books`): open `/admin/sections`, click **+ Add a section**, then **Save**. It gets a page, a nav link, RSS entries and a place in the editor. Removing a section that still has posts asks where to move them, and everything happens in one commit.
 
 ## Deploy (GitHub + Vercel)
 
@@ -111,7 +112,8 @@ Sources live in `src/lib/sources/`. Each one is about 30 lines: a file that expo
 ## Project map
 
 ```
-site.config.ts           your name, sections
+site.config.ts           your name, tagline, links
+content/sections.json    your sections (edited from /admin/sections)
 content/                 ← your writing (markdown)
 src/pages/               public pages + /admin + /api/admin
 src/lib/store.ts         saves to GitHub (prod) or ./content (local)
