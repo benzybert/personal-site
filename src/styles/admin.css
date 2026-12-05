@@ -88,3 +88,8 @@ body.admin { max-width: 52rem; font-family: ui-sans-serif, system-ui, -apple-sys
   .admin .section-row { grid-template-columns: 1fr; }
   .admin .section-row .order { flex-direction: row; }
 }
+
+/* editor photos */
+.admin .toolbar { display: flex; justify-content: space-between; align-items: center; gap: .6rem; margin: .9rem 0 .3rem; flex-wrap: wrap; }
+.admin textarea.dropping { outline: 2px dashed var(--link); outline-offset: 2px; }
+.admin .preview img { border-radius: 4px; }

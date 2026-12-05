@@ -8,7 +8,7 @@ import { HttpError } from "./errors";
 export const SECTIONS_FILE = "content/sections.json";
 
 /** URLs that already mean something on the site, so they can't be section names. */
-export const RESERVED = ["admin", "api", "pages", "now", "rss", "rss.xml", "404", "favicon", "assets", "_astro", "tags"];
+export const RESERVED = ["admin", "api", "pages", "now", "human", "uploads", "rss", "rss.xml", "404", "favicon", "assets", "_astro", "tags"];
 const SLUG = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 
 export async function getLiveSections(): Promise<{ sections: Section[]; sha?: string }> {

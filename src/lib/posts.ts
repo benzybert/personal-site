@@ -17,6 +17,8 @@ export type SaveInput = {
   summary?: string;
   draft?: boolean;
   tags?: string | string[];
+  /** AI helped write this post. Left out = keep what the file already says. */
+  aiAssisted?: boolean;
   body: string;
 };
 
@@ -59,6 +61,7 @@ export async function savePost(b: SaveInput, via: string): Promise<SaveResult> {
         summary: b.summary?.trim() || undefined,
         draft: !!b.draft,
         tags: tags.map((t) => String(t).trim()).filter(Boolean),
+        ai_assisted: b.aiAssisted ?? !!prev.ai_assisted,
         body: b.body,
       };
   const content = serializeMarkdown(fields as Parameters<typeof serializeMarkdown>[0]);

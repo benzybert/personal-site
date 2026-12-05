@@ -24,7 +24,8 @@ export const POST: APIRoute = async ({ request, url }) => {
     };
     if (b.section === "pages") throw new HttpError(400, "The assistant can't edit pages.");
     const publish = b.publish === true && assistantCanPublish();
-    const result = await savePost({ ...b, draft: !publish }, "assistant");
+    // Anything the assistant writes is labelled as AI-assisted on the site (the owner can change it after rewriting).
+    const result = await savePost({ ...b, draft: !publish, aiAssisted: true }, "assistant");
     return Response.json({
       ok: true,
       ...result,

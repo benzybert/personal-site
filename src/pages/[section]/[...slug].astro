@@ -15,7 +15,7 @@ const { post } = Astro.props as { post: Post };
 const section = getSection(sectionOf(post))!;
 const { Content } = await render(post);
 ---
-<Base title={post.data.title} description={post.data.summary}>
+<Base title={post.data.title} description={post.data.summary} aiAssisted={post.data.ai_assisted}>
   <article>
     <h1>{post.data.title}</h1>
     <p class="meta">
@@ -23,6 +23,9 @@ const { Content } = await render(post);
       <a href={`/${section.slug}`}>/{section.slug}</a>
     </p>
     <Content />
+    {post.data.ai_assisted && (
+      <p class="authorship"><a class="human-badge ai" href="/human" title="An AI helped draft this post. I edited it and stand behind it.">Drafted with AI help, edited by me</a></p>
+    )}
   </article>
   <hr />
   <p class="meta">

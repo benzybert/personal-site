@@ -22,6 +22,14 @@ You can write in three ways, and they all end up in the same place:
 2. In your code editor: edit `content/…/*.md`, then commit and push.
 3. On github.com: open a file and click the pencil icon.
 
+## Photos
+
+In the editor, click **📷 Add photo** (on a phone this offers your camera and photo library), drag photos onto the text, or paste them. Each photo is shrunk in your browser to at most 1600px (usually 150–400 KB), which also strips hidden data such as GPS location, then saved to `public/uploads/YYYY/MM/` in your repo. The editor inserts `![Photo](/uploads/…)`; replace "Photo" with a few words describing it.
+
+## "Written by a human" badge
+
+Every page shows a "Written by a human, not by AI" badge linking to `/human` (edit it in the admin under Pages). If AI helped write a post, tick **AI helped write this** in the editor and that post shows "Drafted with AI help, edited by me" instead. Posts sent in by an assistant through `/api/v1` are ticked automatically; untick it once you've rewritten one yourself.
+
 ## Run it locally
 
 ```bash

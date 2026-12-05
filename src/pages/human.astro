@@ -1,0 +1,14 @@
+---
+import Base from "../layouts/Base.astro";
+import { getEntry, render } from "astro:content";
+import { fmtDate } from "../lib/content";
+
+const page = await getEntry("pages", "human");
+if (!page) return Astro.redirect("/");
+const { Content } = await render(page);
+---
+<Base title={page.data.title} description="How AI is and isn't used on this site">
+  <h1>{page.data.title}</h1>
+  {page.data.updated && <p class="meta">Updated {fmtDate(page.data.updated)}</p>}
+  <Content />
+</Base>

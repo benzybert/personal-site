@@ -13,7 +13,7 @@ export interface Store {
   kind: "github" | "local";
   list(dir: string): Promise<FileInfo[]>;
   read(file: string): Promise<FileContent | null>;
-  write(file: string, content: string, message: string, sha?: string): Promise<string | undefined>; // returns new sha
+  write(file: string, content: string | Uint8Array, message: string, sha?: string): Promise<string | undefined>; // returns new sha
   remove(file: string, message: string, sha?: string): Promise<void>;
   /** Write and delete several files as a single commit (one redeploy). */
   commit(changes: Change[], message: string): Promise<void>;
@@ -61,12 +61,12 @@ class GitHubStore implements Store {
     return { path: file, sha: data.sha, content: Buffer.from(data.content, "base64").toString("utf8") };
   }
 
-  async write(file: string, content: string, message: string, sha?: string) {
+  async write(file: string, content: string | Uint8Array, message: string, sha?: string) {
     const res = await this.gh(`/contents/${file}`, {
       method: "PUT",
       body: JSON.stringify({
         message, branch: this.branch, sha,
-        content: Buffer.from(content, "utf8").toString("base64"),
+        content: (typeof content === "string" ? Buffer.from(content, "utf8") : Buffer.from(content)).toString("base64"),
       }),
     });
     if (res.status === 409) throw new Error("This file changed on GitHub since you opened it. Reload and try again.");
@@ -138,9 +138,9 @@ class LocalStore implements Store {
     try { return { path: file, content: await fs.readFile(this.abs(file), "utf8") }; }
     catch { return null; }
   }
-  async write(file: string, content: string) {
+  async write(file: string, content: string | Uint8Array) {
     await fs.mkdir(path.dirname(this.abs(file)), { recursive: true });
-    await fs.writeFile(this.abs(file), content, "utf8");
+    await fs.writeFile(this.abs(file), content);
     return undefined;
   }
   async remove(file: string) {

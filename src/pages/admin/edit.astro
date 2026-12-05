@@ -18,6 +18,7 @@ let f = {
   summary: q.get("summary") ?? "",
   draft: !path, // new posts start as drafts
   tags: "",
+  ai: false,
   body: q.get("body") ?? "",
 };
 
@@ -30,7 +31,7 @@ if (path) {
       sha = file.sha ?? "";
       section = path.split("/")[1];
       slug = path.split("/").pop()!.replace(/\.md$/, "");
-      f = { title: p.title, date: p.date, summary: p.summary ?? "", draft: !!p.draft, tags: (p.tags ?? []).join(", "), body: p.body };
+      f = { title: p.title, date: p.date, summary: p.summary ?? "", draft: !!p.draft, tags: (p.tags ?? []).join(", "), ai: !!p.ai_assisted, body: p.body };
     }
   } catch (e) { error = (e as Error).message; }
 }
@@ -79,6 +80,9 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
             <label style="font-weight:400;display:flex;gap:.4rem;align-items:center;margin:0">
               <input type="checkbox" name="draft" checked={f.draft} /> Draft (hidden from the public site)
             </label>
+            <label style="font-weight:400;display:flex;gap:.4rem;align-items:center;margin:.4rem 0 0" title="Shown honestly on the post instead of the 'written by a human' badge">
+              <input type="checkbox" name="ai" checked={f.ai} /> AI helped write this
+            </label>
           </div>
         </div>
       </>
@@ -88,8 +92,13 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
       <button type="button" class="secondary" data-tab="write" aria-pressed="true">Write</button>
       <button type="button" class="secondary" data-tab="preview" aria-pressed="false">Preview</button>
     </div>
-    <label for="body" class="status" style="font-weight:400">Markdown. Write like you'd tell a friend. ⌘/Ctrl+S saves.</label>
-    <textarea id="body" name="body" class="body">{f.body}</textarea>
+    <div class="toolbar">
+      <label for="body" class="status" style="font-weight:400;margin:0">Markdown. Write like you'd tell a friend. ⌘/Ctrl+S saves.</label>
+      <button type="button" id="photo-btn" class="secondary small">📷 Add photo</button>
+      <input type="file" id="photo-input" accept="image/*" multiple hidden />
+    </div>
+    <textarea id="body" name="body" class="body" placeholder="Start writing… (you can also drag photos here or paste them)">{f.body}</textarea>
+    <p id="photo-status" class="status" hidden></p>
     <div id="preview" class="preview" hidden></div>
 
     <div class="actions">
@@ -124,7 +133,14 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
     btn.addEventListener("click", async () => {
       const showPreview = btn.dataset.tab === "preview";
       document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
-      if (showPreview) preview.innerHTML = await marked.parse(body.value);
+      if (showPreview) {
+        preview.innerHTML = await marked.parse(body.value);
+        // Photos uploaded in this session aren't on the live site until it rebuilds: show the local copy.
+        preview.querySelectorAll("img").forEach((img) => {
+          const local = localCopies.get(img.getAttribute("src") ?? "");
+          if (local) img.src = local;
+        });
+      }
       preview.hidden = !showPreview;
       body.hidden = showPreview;
     }),
@@ -142,6 +158,7 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
       summary: String(fd.get("summary") ?? ""),
       tags: String(fd.get("tags") ?? ""),
       draft: fd.get("draft") === "on",
+      aiAssisted: form.querySelector("[name=ai]") ? fd.get("ai") === "on" : undefined,
       body: body.value,
     };
     saveBtn.disabled = true;
@@ -172,6 +189,101 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
   }
 
   form.addEventListener("submit", (e) => { e.preventDefault(); save(); });
+
+  // ---------- Photos ----------
+  // Shrinks each photo in the browser (max 1600px, which is plenty for this layout),
+  // which also removes hidden data like GPS location, then uploads it.
+  const localCopies = new Map<string, string>(); // /uploads/... -> blob: URL for the preview
+  const photoInput = document.getElementById("photo-input") as HTMLInputElement;
+  const photoStatus = document.getElementById("photo-status")!;
+  const MAX_SIDE = 1600;
+
+  const photoMsg = (msg: string, isError = false) => {
+    photoStatus.hidden = !msg;
+    photoStatus.textContent = msg;
+    photoStatus.classList.toggle("error", isError);
+  };
+
+  function altFromName(name: string) {
+    const base = name.replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ").trim();
+    return /^(img|dsc|pxl|photo|image|screenshot|screen shot|whatsapp)\b|^\d|^[a-f0-9 ]{8,}$/i.test(base) || !base ? "Photo" : base;
+  }
+
+  function insertAtCursor(text: string) {
+    const start = body.selectionStart ?? body.value.length;
+    const end = body.selectionEnd ?? start;
+    const before = body.value.slice(0, start);
+    const pad = before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
+    const chunk = `${pad}${text}\n\n`;
+    body.setRangeText(chunk, start, end, "end");
+    body.focus();
+    dirty = true;
+  }
+
+  async function shrink(file: File): Promise<Blob> {
+    if (file.type === "image/gif") return file; // keep animation
+    let bitmap: ImageBitmap;
+    try { bitmap = await createImageBitmap(file); }
+    catch { throw new Error(`Can't read ${file.name}. If it's a HEIC photo, export it as JPEG first (or upload from Safari / your phone).`); }
+    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    const w = Math.round(bitmap.width * scale), h = Math.round(bitmap.height * scale);
+    const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+    const ctx = canvas.getContext("2d")!;
+    const toBlob = (type: string, q?: number) => new Promise<Blob>((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error("Couldn't process the image."))), type, q));
+    if (file.type === "image/png") {
+      ctx.drawImage(bitmap, 0, 0, w, h);
+      const png = await toBlob("image/png");
+      if (png.size < 1.5 * 1024 * 1024) return png; // screenshots stay crisp
+    }
+    ctx.fillStyle = "#fff"; // JPEG has no transparency
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    return toBlob("image/jpeg", 0.82);
+  }
+
+  async function uploadPhotos(files: File[]) {
+    const images = files.filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
+    if (!images.length) return;
+    for (const [i, file] of images.entries()) {
+      photoMsg(`Uploading photo ${i + 1} of ${images.length}…`);
+      const marker = `![Uploading ${file.name || "photo"}…]()`;
+      insertAtCursor(marker);
+      try {
+        const blob = await shrink(file);
+        const res = await fetch(`/api/admin/upload?name=${encodeURIComponent(file.name || "photo")}`, {
+          method: "POST", headers: { "content-type": blob.type || file.type }, body: blob,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? res.statusText);
+        localCopies.set(data.url, URL.createObjectURL(blob));
+        body.value = body.value.replace(marker, `![${altFromName(file.name)}](${data.url})`);
+        photoMsg(
+          `Added ${images.length > 1 ? `${i + 1} of ${images.length}` : "your photo"} (${Math.round(blob.size / 1024)} KB, location data removed). ` +
+          `Tip: replace “${altFromName(file.name)}” in the brackets with a few words describing it.` +
+          (data.live ? " It appears on the live site after the next rebuild (about a minute)." : ""),
+        );
+      } catch (err) {
+        body.value = body.value.replace(marker + "\n\n", "").replace(marker, "");
+        photoMsg((err as Error).message, true);
+        return;
+      }
+    }
+    setStatus("Unsaved changes");
+  }
+
+  document.getElementById("photo-btn")!.addEventListener("click", () => photoInput.click());
+  photoInput.addEventListener("change", () => { uploadPhotos([...(photoInput.files ?? [])]); photoInput.value = ""; });
+  body.addEventListener("dragover", (e) => { e.preventDefault(); body.classList.add("dropping"); });
+  body.addEventListener("dragleave", () => body.classList.remove("dropping"));
+  body.addEventListener("drop", (e) => {
+    const files = [...(e.dataTransfer?.files ?? [])];
+    body.classList.remove("dropping");
+    if (files.length) { e.preventDefault(); uploadPhotos(files); }
+  });
+  body.addEventListener("paste", (e) => {
+    const files = [...(e.clipboardData?.files ?? [])];
+    if (files.length) { e.preventDefault(); uploadPhotos(files); }
+  });
   document.addEventListener("keydown", (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); save(); }
   });

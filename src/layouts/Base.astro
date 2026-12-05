@@ -1,9 +1,10 @@
 ---
 import "../styles/site.css";
 import { site } from "../../site.config";
+import HumanBadge from "../components/HumanBadge.astro";
 
-interface Props { title?: string; description?: string; }
-const { title, description = site.tagline } = Astro.props;
+interface Props { title?: string; description?: string; aiAssisted?: boolean; }
+const { title, description = site.tagline, aiAssisted = false } = Astro.props;
 const fullTitle = title ? `${title} · ${site.name}` : site.name;
 const current = "/" + (Astro.url.pathname.split("/")[1] ?? "");
 ---
@@ -30,6 +31,11 @@ const current = "/" + (Astro.url.pathname.split("/")[1] ?? "");
     </header>
     <main><slot /></main>
     <footer class="site-footer">
+      <p class="badge-row">
+        {aiAssisted
+          ? <a class="human-badge ai" href="/human" title="An AI helped draft this post. I edited it and stand behind it.">Drafted with AI help, edited by me</a>
+          : <HumanBadge />}
+      </p>
       <a href={`mailto:${site.email}`}>{site.email}</a>{" · "}
       <a href="/rss.xml">rss</a>{" · "}
       <a href={`https://github.com/${site.github}`}>github</a>
