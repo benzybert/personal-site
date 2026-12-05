@@ -80,6 +80,23 @@ The admin only reads the **subject and snippet of mail you sent** (the things yo
    Authorize, then click **Exchange authorization code for tokens** and copy the **refresh token**.
 5. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REFRESH_TOKEN`.
 
+## Let an AI assistant write posts
+
+Any assistant that can make HTTP requests (your own AI assistant, Zapier, n8n, a GPT action, a script) can draft posts here.
+
+- **Key:** the `PUBLISH_TOKEN` env var. Send it as `Authorization: Bearer <token>`.
+- **Description of the API:** `GET /api/v1/openapi.json` is public, so most tools can import it and set themselves up.
+- **Safe by default:** posts are saved as **drafts**, and you publish them from `/admin`. To let the assistant publish directly, set `ASSISTANT_CAN_PUBLISH=true` and send `"publish": true`.
+- **Assistants can't** edit or delete existing posts, or touch your pages.
+
+```bash
+curl -X POST https://YOUR-SITE/api/v1/posts \
+  -H "Authorization: Bearer $PUBLISH_TOKEN" -H "content-type: application/json" \
+  -d '{"section":"tea","title":"Cold-brewing oolong","body":"Markdown here…","summary":"One line."}'
+```
+
+Other endpoints: `GET /api/v1` returns the sections and the style guide, and `GET /api/v1/posts` lists the posts that already exist, so the assistant doesn't repeat itself.
+
 ## Add another life source
 
 Sources live in `src/lib/sources/`. Each one is about 30 lines: a file that exports `{ id, label, needs, configured(), fetch(days) }` and returns a list of `{ title, detail?, date? }`. Add it to `src/lib/sources/index.ts` and it appears on the Ideas page. Good candidates: Notion, Readwise highlights, Strava, Spotify, Pocket, Obsidian (a folder in this repo), and voice memos.
