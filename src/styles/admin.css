@@ -121,3 +121,9 @@ body.admin { max-width: 52rem; font-family: ui-sans-serif, system-ui, -apple-sys
 .admin .import-panel select { width: auto; max-width: 100%; }
 .admin .import-panel p { margin: 0 0 .5rem; }
 .admin [hidden] { display: none !important; }
+.admin .post-state { margin: -.2rem 0 1rem; font-weight: 600; display: flex; gap: .3rem; align-items: baseline; flex-wrap: wrap; }
+.admin .post-state::before { content: "○"; color: var(--muted); }
+.admin .post-state.live { color: #2e7d4f; }
+.admin .post-state.live::before { content: "●"; color: #2e7d4f; }
+.admin .post-state.draft { color: var(--muted); }
+@media (prefers-color-scheme: dark) { .admin .post-state.live, .admin .post-state.live::before { color: #5cc98a; } }

@@ -41,6 +41,12 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
 ---
 <Admin title={path ? `Edit: ${f.title}` : "New post"}>
   <h1>{path ? "Edit" : "New post"}</h1>
+  {!isPage && (
+    <p id="post-state" class:list={["post-state", path && !f.draft ? "live" : "draft"]} data-live={path && !f.draft ? "1" : ""} data-saved={path ? "1" : ""}>
+      {!path ? "New post · not saved yet" : f.draft ? "Draft · only you can see it. Press Publish when it's ready." : "Published · live on your site"}
+      {path && !f.draft && <>{" · "}<a href={`/${section}/${slug}`} target="_blank">view ↗</a></>}
+    </p>
+  )}
   {error && <p class="notice status error">{error}</p>}
 
   <form id="editor" data-original-path={path ?? ""} data-sha={sha} data-page={isPage ? "1" : ""}>
@@ -191,6 +197,7 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
       view.href = data.url;
       view.hidden = false;
       history.replaceState(null, "", `/admin/edit?path=${encodeURIComponent(data.path)}`);
+      if (stateEl) { stateEl.dataset.saved = "1"; stateEl.dataset.live = payload.draft ? "" : "1"; renderState(data.url); }
       setStatus(publishing
         ? "Published ✓ Live on your site in about a minute."
         : `Saved ${new Date().toLocaleTimeString()}${payload.draft ? " (draft, not public yet)" : ""}`);
@@ -208,6 +215,20 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
   const draftBox = form.querySelector<HTMLInputElement>("[name=draft]");
   const publishBtn = document.getElementById("publish") as HTMLButtonElement | null;
   let publishing = false;
+  const stateEl = document.getElementById("post-state");
+  function renderState(url?: string) {
+    if (!stateEl) return;
+    const live = stateEl.dataset.live === "1";
+    stateEl.className = `post-state ${live ? "live" : "draft"}`;
+    stateEl.replaceChildren(
+      !stateEl.dataset.saved ? "New post · not saved yet"
+        : live ? "Published · live on your site" : "Draft · only you can see it. Press Publish when it's ready.",
+    );
+    const href = url ?? (document.getElementById("view") as HTMLAnchorElement).getAttribute("href");
+    if (live && href && href !== "#") {
+      stateEl.append(" · ", Object.assign(document.createElement("a"), { href, target: "_blank", textContent: "view ↗" }));
+    }
+  }
   function syncButtons() {
     if (!draftBox || !publishBtn) return;
     publishBtn.hidden = !draftBox.checked;
