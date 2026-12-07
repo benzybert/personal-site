@@ -1,0 +1,141 @@
+---
+export const prerender = false;
+import Admin from "../../layouts/Admin.astro";
+import { analyticsConfigured, counts, breakdown, type Row } from "../../lib/traffic";
+
+const DAY = 86_400_000;
+const now = new Date();
+const ago = (d: number) => new Date(now.getTime() - d * DAY);
+const dashboard = "https://vercel.com/benzybert1-5423/personal-site/analytics";
+
+let error = "";
+let today = { visitors: 0, pageviews: 0 }, week = { ...today }, month = { ...today };
+let days: { date: string; visitors: number; pageviews: number }[] = [];
+let pages: Row[] = [], referrers: Row[] = [], countries: Row[] = [], devices: Row[] = [];
+
+if (analyticsConfigured()) {
+  try {
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 29 * DAY);
+    const [t, w, m, daily, p, r, c, dv] = await Promise.all([
+      counts(ago(1)), counts(ago(7)), counts(start),
+      breakdown("day", start, 40),
+      breakdown("requestPath", start, 10), breakdown("referrerHostname", start, 10),
+      breakdown("country", start, 10), breakdown("deviceType", start, 5),
+    ]);
+    today = t; week = w; month = m; pages = p; referrers = r; countries = c; devices = dv;
+    // Fill every one of the last 30 days, including days with no visits.
+    const byDate = new Map(daily.map((d) => [d.key.slice(0, 10), d]));
+    days = Array.from({ length: 30 }, (_, i) => {
+      const date = new Date(start.getTime() + i * DAY).toISOString().slice(0, 10);
+      const d = byDate.get(date);
+      return { date, visitors: d?.visitors ?? 0, pageviews: d?.pageviews ?? 0 };
+    });
+  } catch (e) { error = (e as Error).message; }
+}
+
+const max = Math.max(1, ...days.map((d) => d.visitors));
+const niceMax = max <= 5 ? 5 : max <= 10 ? 10 : Math.ceil(max / 10) * 10;
+const fmtDay = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const regionName = (code: string) => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code; } catch { return code; } };
+const tables: { title: string; rows: Row[]; label: (k: string) => string; empty: string }[] = [
+  { title: "Top pages", rows: pages, label: (k) => k || "/", empty: "No page views yet." },
+  { title: "Where visitors came from", rows: referrers, label: (k) => k || "Direct / unknown", empty: "No referrers yet." },
+  { title: "Countries", rows: countries, label: (k) => (k ? regionName(k) : "Unknown"), empty: "No data yet." },
+  { title: "Devices", rows: devices, label: (k) => (k ? k[0].toUpperCase() + k.slice(1) : "Unknown"), empty: "No data yet." },
+];
+---
+<Admin title="Traffic">
+  <h1>Traffic</h1>
+  <p class="status">
+    Anonymous counts from Vercel Web Analytics: no cookies, no names, no IP addresses. You can see how many people came,
+    what they read, where they came from, their country and device, but not who they are.{" "}
+    <a href={dashboard} target="_blank" rel="noopener">Full dashboard on Vercel ↗</a>
+  </p>
+
+  <p class="notice owner" id="owner">
+    <span id="owner-text">Checking this browser…</span>
+    <button type="button" class="secondary small" id="owner-toggle" hidden></button>
+  </p>
+
+  {!analyticsConfigured() ? (
+    <div class="notice">
+      <p><b>Stats are being collected</b>, but to see them here the admin needs a read key from Vercel. Until then, use the
+      <a href={dashboard} target="_blank" rel="noopener">Vercel dashboard ↗</a>.</p>
+      <ol>
+        <li>Open <a href="https://vercel.com/account/settings/tokens" target="_blank" rel="noopener">vercel.com/account/settings/tokens</a> and create a token (name it "site analytics").</li>
+        <li>In your project's <a href="https://vercel.com/benzybert1-5423/personal-site/settings/environment-variables" target="_blank" rel="noopener">environment variables</a>, add <code>VERCEL_ANALYTICS_TOKEN</code> with that token (Production).</li>
+        <li>Redeploy, and this page fills in.</li>
+      </ol>
+    </div>
+  ) : error ? (
+    <p class="notice status error">{error}</p>
+  ) : (
+    <>
+      <div class="stats">
+        <div class="stat"><b>{today.visitors}</b><span>visitors, last 24 h</span></div>
+        <div class="stat"><b>{week.visitors}</b><span>visitors, last 7 days</span></div>
+        <div class="stat"><b>{month.visitors}</b><span>visitors, last 30 days</span></div>
+        <div class="stat"><b>{month.pageviews}</b><span>page views, last 30 days</span></div>
+      </div>
+
+      <section class="viz-root">
+        <h2>Visitors per day</h2>
+        <div class="chart" role="img" aria-label={`Visitors per day for the last 30 days. Highest: ${max}.`}>
+          <div class="axis"><span>{niceMax}</span><span>{Math.round(niceMax / 2)}</span><span>0</span></div>
+          <div class="plot">
+            <div class="grid"><i></i><i></i><i></i></div>
+            <div class="cols">
+              {days.map((d) => (
+                <div class="col" tabindex="0" aria-label={`${fmtDay(d.date)}: ${d.visitors} visitors, ${d.pageviews} page views`}>
+                  <div class="bar" style={`height:${(d.visitors / niceMax) * 100}%`}></div>
+                  <div class="tip"><b>{fmtDay(d.date)}</b><br />{d.visitors} visitor{d.visitors === 1 ? "" : "s"}<br />{d.pageviews} page view{d.pageviews === 1 ? "" : "s"}</div>
+                </div>
+              ))}
+            </div>
+            <div class="xlabels"><span>{fmtDay(days[0].date)}</span><span>{fmtDay(days[14].date)}</span><span>Today</span></div>
+          </div>
+        </div>
+        <details>
+          <summary class="status">Show as a table</summary>
+          <table>
+            <tr><th>Day</th><th class="num">Visitors</th><th class="num">Page views</th></tr>
+            {[...days].reverse().map((d) => <tr><td>{fmtDay(d.date)}</td><td class="num">{d.visitors}</td><td class="num">{d.pageviews}</td></tr>)}
+          </table>
+        </details>
+      </section>
+
+      <div class="traffic-tables">
+        {tables.map((t) => (
+          <section>
+            <h2>{t.title}</h2>
+            {t.rows.length === 0 ? <p class="status">{t.empty}</p> : (
+              <table>
+                <tr><th></th><th class="num">Visitors</th><th class="num">Views</th></tr>
+                {t.rows.map((r) => <tr><td>{t.label(r.key)}</td><td class="num">{r.visitors}</td><td class="num">{r.pageviews}</td></tr>)}
+              </table>
+            )}
+          </section>
+        ))}
+      </div>
+      <p class="status">Last 30 days. Data can lag by a few minutes.</p>
+    </>
+  )}
+</Admin>
+
+<script>
+  const text = document.getElementById("owner-text")!;
+  const btn = document.getElementById("owner-toggle") as HTMLButtonElement;
+  function show() {
+    const excluded = localStorage.getItem("site-owner") === "1";
+    text.textContent = excluded
+      ? "✓ This browser is marked as yours, so your own visits aren't counted. Log into the admin once on each phone or computer you use."
+      : "This browser's visits are counted like any visitor's.";
+    btn.textContent = excluded ? "Count my visits" : "Don't count this browser";
+    btn.hidden = false;
+  }
+  btn.onclick = () => {
+    localStorage.setItem("site-owner", localStorage.getItem("site-owner") === "1" ? "0" : "1");
+    show();
+  };
+  show();
+</script>

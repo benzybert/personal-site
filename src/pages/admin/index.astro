@@ -6,6 +6,7 @@ import { getLiveSections } from "../../lib/sections";
 import { parseMarkdown } from "../../lib/markdown-file";
 import { sources } from "../../lib/sources";
 import { env } from "../../lib/env";
+import { analyticsConfigured, counts } from "../../lib/traffic";
 
 let error = "";
 type Row = { path: string; folder: string; title: string; date: string; draft: boolean };
@@ -39,6 +40,8 @@ const short = (l: string) => l.split(" (")[0];
 const connected = sources.filter((s) => s.configured()).map((s) => short(s.label));
 const notConnected = sources.filter((s) => !s.configured()).map((s) => short(s.label));
 const hasClaude = !!env("ANTHROPIC_API_KEY");
+let visitors7: number | null = null;
+if (analyticsConfigured()) { try { visitors7 = (await counts(new Date(Date.now() - 7 * 86_400_000))).visitors; } catch { /* shown on /admin/traffic */ } }
 const editUrl = (p: string) => `/admin/edit?path=${encodeURIComponent(p)}`;
 ---
 <Admin title="Home">
@@ -54,7 +57,7 @@ const editUrl = (p: string) => `/admin/edit?path=${encodeURIComponent(p)}`;
   <div class="stats">
     <div class="stat"><b>{published.length}</b><span>published</span></div>
     <div class="stat"><b>{drafts.length}</b><span>draft{drafts.length === 1 ? "" : "s"}</span></div>
-    <div class="stat"><b>{sections.length}</b><span>sections</span></div>
+    <a class="stat" href="/admin/traffic"><b>{visitors7 ?? "—"}</b><span>visitors, 7 days →</span></a>
     <div class="stat"><b>{daysSince === null ? "—" : daysSince === 0 ? "today" : `${daysSince}d`}</b><span>since last post</span></div>
   </div>
 

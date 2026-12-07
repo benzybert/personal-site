@@ -93,3 +93,27 @@ body.admin { max-width: 52rem; font-family: ui-sans-serif, system-ui, -apple-sys
 .admin .toolbar { display: flex; justify-content: space-between; align-items: center; gap: .6rem; margin: .9rem 0 .3rem; flex-wrap: wrap; }
 .admin textarea.dropping { outline: 2px dashed var(--link); outline-offset: 2px; }
 .admin .preview img { border-radius: 4px; }
+
+/* traffic */
+.admin .viz-root { --series-1: #257de0; --grid: #ece8de; }
+@media (prefers-color-scheme: dark) { .admin .viz-root { --series-1: #338ced; --grid: #2a2925; } }
+.admin .owner { display: flex; gap: .8rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.admin .chart { display: grid; grid-template-columns: auto 1fr; gap: .5rem; margin: .6rem 0; }
+.admin .chart .axis { display: flex; flex-direction: column; justify-content: space-between; height: 10rem; color: var(--muted); font-size: .72rem; text-align: right; font-variant-numeric: tabular-nums; transform: translateY(-.45em); }
+.admin .chart .plot { position: relative; }
+.admin .chart .grid { position: absolute; inset: 0 0 auto 0; height: 10rem; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+.admin .chart .grid i { display: block; border-top: 1px solid var(--grid); }
+.admin .chart .cols { position: relative; height: 10rem; display: flex; align-items: flex-end; gap: 2px; }
+.admin .chart .col { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; position: relative; outline: none; cursor: default; }
+.admin .chart .bar { width: 100%; max-width: 24px; background: var(--series-1); border-radius: 4px 4px 0 0; min-height: 0; }
+.admin .chart .col:hover, .admin .chart .col:focus-visible { background: color-mix(in srgb, var(--rule) 45%, transparent); border-radius: 4px; }
+.admin .chart .tip { display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 2; white-space: nowrap;
+  background: var(--bg); color: var(--text); border: 1px solid var(--rule); border-radius: 6px; padding: .35rem .55rem; font-size: .75rem; box-shadow: 0 2px 8px rgb(0 0 0 / .12); }
+.admin .chart .col:hover .tip, .admin .chart .col:focus-visible .tip { display: block; }
+.admin .chart .col:first-child .tip { left: 0; transform: none; }
+.admin .chart .col:last-child .tip { left: auto; right: 0; transform: none; }
+.admin .chart .xlabels { display: flex; justify-content: space-between; color: var(--muted); font-size: .72rem; margin-top: .3rem; }
+.admin th { text-align: left; color: var(--muted); font-weight: 600; font-size: .75rem; padding: .3rem; border-bottom: 1px solid var(--rule); }
+.admin .num { text-align: right; font-variant-numeric: tabular-nums; width: 5rem; }
+.admin .traffic-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 0 1.5rem; }
+.admin a.stat { color: var(--text); text-decoration: none; } .admin a.stat:hover { border-color: var(--muted); }

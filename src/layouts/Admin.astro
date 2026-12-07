@@ -9,7 +9,9 @@ const nav = [
   { href: "/admin/edit", label: "write" },
   { href: "/admin/ideas", label: "ideas" },
   { href: "/admin/sections", label: "sections" },
+  { href: "/admin/traffic", label: "traffic" },
 ];
+const loggedIn = here !== "/admin/login";
 ---
 <!doctype html>
 <html lang="en">
@@ -19,6 +21,12 @@ const nav = [
     <meta name="robots" content="noindex" />
     <title>{title} · admin</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {loggedIn && (
+      <script is:inline>
+        // Any browser you use the admin in stops counting as a visitor (undo on /admin/traffic).
+        try { if (localStorage.getItem("site-owner") !== "0") localStorage.setItem("site-owner", "1"); } catch (e) {}
+      </script>
+    )}
   </head>
   <body class="admin">
     <header class="site-header">

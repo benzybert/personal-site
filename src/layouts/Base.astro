@@ -2,6 +2,7 @@
 import "../styles/site.css";
 import { site } from "../../site.config";
 import HumanBadge from "../components/HumanBadge.astro";
+import Analytics from "@vercel/analytics/astro";
 
 interface Props { title?: string; description?: string; aiAssisted?: boolean; }
 const { title, description = site.tagline, aiAssisted = false } = Astro.props;
@@ -18,6 +19,15 @@ const current = "/" + (Astro.url.pathname.split("/")[1] ?? "");
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
     <link rel="alternate" type="application/rss+xml" title={site.name} href="/rss.xml" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      // Visitor stats (Vercel Web Analytics: no cookies, no personal data).
+      // Browsers where you've logged into /admin are marked as yours and not counted.
+      window.webAnalyticsBeforeSend = function (event) {
+        try { if (localStorage.getItem("site-owner") === "1") return null; } catch (e) {}
+        return event;
+      };
+    </script>
+    <Analytics />
   </head>
   <body>
     <header class="site-header">
