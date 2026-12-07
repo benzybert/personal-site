@@ -68,6 +68,7 @@ const editUrl = (p: string) => `/admin/edit?path=${encodeURIComponent(p)}`;
   {drafts.length > 0 && (
     <section>
       <h2>Drafts waiting for you</h2>
+      <p class="status">Only you can see these. Open one and press <b>Publish</b> when it's ready.</p>
       <table>
         {drafts.map((r) => (
           <tr>

@@ -111,7 +111,8 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
     <div id="preview" class="preview" hidden></div>
 
     <div class="actions">
-      <button type="submit" id="save">Save</button>
+      {!isPage && <button type="button" id="publish" hidden={!f.draft}>Publish</button>}
+      <button type="submit" id="save" class={!isPage && f.draft ? "secondary" : ""}>{!isPage && f.draft ? "Save draft" : "Save"}</button>
       <a id="view" class="btn secondary" href={path ? (isPage ? (slug === "home" ? "/" : `/${slug}`) : `/${section}/${slug}`) : "#"} target="_blank" hidden={!path}>View ↗</a>
       {path && !isPage && <button type="button" class="danger" id="delete">Delete</button>}
       <span id="status" class="status"></span>
@@ -190,7 +191,10 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
       view.href = data.url;
       view.hidden = false;
       history.replaceState(null, "", `/admin/edit?path=${encodeURIComponent(data.path)}`);
-      setStatus(`Saved ${new Date().toLocaleTimeString()}${payload.draft ? " (draft)" : ""}`);
+      setStatus(publishing
+        ? "Published ✓ Live on your site in about a minute."
+        : `Saved ${new Date().toLocaleTimeString()}${payload.draft ? " (draft, not public yet)" : ""}`);
+      syncButtons();
     } catch (e) {
       setStatus((e as Error).message, true);
     } finally {
@@ -199,6 +203,28 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
   }
 
   form.addEventListener("submit", (e) => { e.preventDefault(); save(); });
+
+  // Draft → "Save draft" + "Publish". Published → just "Save".
+  const draftBox = form.querySelector<HTMLInputElement>("[name=draft]");
+  const publishBtn = document.getElementById("publish") as HTMLButtonElement | null;
+  let publishing = false;
+  function syncButtons() {
+    if (!draftBox || !publishBtn) return;
+    publishBtn.hidden = !draftBox.checked;
+    saveBtn.textContent = draftBox.checked ? "Save draft" : "Save";
+    saveBtn.classList.toggle("secondary", draftBox.checked);
+  }
+  draftBox?.addEventListener("change", syncButtons);
+  publishBtn?.addEventListener("click", async () => {
+    if (!form.reportValidity()) return;
+    draftBox!.checked = false;
+    publishing = true;
+    publishBtn.disabled = true;
+    await save();
+    publishing = false;
+    publishBtn.disabled = false;
+    if (status.classList.contains("error")) { draftBox!.checked = true; syncButtons(); }
+  });
 
   // ---------- Photos ----------
   // Shrinks each photo in the browser (max 1600px, which is plenty for this layout),

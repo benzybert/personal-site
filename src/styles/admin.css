@@ -120,3 +120,4 @@ body.admin { max-width: 52rem; font-family: ui-sans-serif, system-ui, -apple-sys
 .admin .toolbar-buttons { display: inline-flex; gap: .4rem; }
 .admin .import-panel select { width: auto; max-width: 100%; }
 .admin .import-panel p { margin: 0 0 .5rem; }
+.admin [hidden] { display: none !important; }
