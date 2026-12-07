@@ -1,7 +1,6 @@
 ---
 title: The weeks nobody sees
 date: 2026-12-07
-draft: true
 summary: bjh
 ---
 
