@@ -117,3 +117,6 @@ body.admin { max-width: 52rem; font-family: ui-sans-serif, system-ui, -apple-sys
 .admin .num { text-align: right; font-variant-numeric: tabular-nums; width: 5rem; }
 .admin .traffic-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 0 1.5rem; }
 .admin a.stat { color: var(--text); text-decoration: none; } .admin a.stat:hover { border-color: var(--muted); }
+.admin .toolbar-buttons { display: inline-flex; gap: .4rem; }
+.admin .import-panel select { width: auto; max-width: 100%; }
+.admin .import-panel p { margin: 0 0 .5rem; }

@@ -26,6 +26,10 @@ You can write in three ways, and they all end up in the same place:
 
 In the editor, click **📷 Add photo** (on a phone this offers your camera and photo library), drag photos onto the text, or paste them. Each photo is shrunk in your browser to at most 1600px (usually 150–400 KB), which also strips hidden data such as GPS location, then saved to `public/uploads/YYYY/MM/` in your repo. The editor inserts `![Photo](/uploads/…)`; replace "Photo" with a few words describing it.
 
+## Import a post from a zip
+
+In the editor, click **📦 Import** (or drop the file onto the text box). It takes a **.zip** export from Notion, Obsidian, Google Docs (*File → Download → Web page (.html, zipped)*), Bear and similar apps, or a single **.md**, **.txt** or **.html** file. It fills in the title, date, summary and tags (from frontmatter or the first heading), converts HTML to markdown, uploads the photos inside the zip (shrunk, location data removed) and points the text at them. If the zip has several documents, it asks which one. Nothing is published until you press Save; harmful HTML (scripts and the like) is removed on the way in.
+
 ## "Written by a human" badge
 
 Every page shows a "Written by a human, not by AI" badge linking to `/human` (edit it in the admin under Pages). If AI helped write a post, tick **AI helped write this** in the editor and that post shows "Drafted with AI help, edited by me" instead. Posts sent in by an assistant through `/api/v1` are ticked automatically; untick it once you've rewritten one yourself.

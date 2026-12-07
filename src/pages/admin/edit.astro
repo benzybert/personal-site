@@ -94,10 +94,19 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
     </div>
     <div class="toolbar">
       <label for="body" class="status" style="font-weight:400;margin:0">Markdown. Write like you'd tell a friend. ⌘/Ctrl+S saves.</label>
-      <button type="button" id="photo-btn" class="secondary small">📷 Add photo</button>
+      <span class="toolbar-buttons">
+        <button type="button" id="photo-btn" class="secondary small">📷 Add photo</button>
+        {!isPage && <button type="button" id="import-btn" class="secondary small" title="Import a post from a .zip (Notion, Obsidian, Google Docs…) or a .md / .txt / .html file">📦 Import</button>}
+      </span>
       <input type="file" id="photo-input" accept="image/*" multiple hidden />
+      <input type="file" id="import-input" accept=".zip,.md,.markdown,.mdx,.txt,.html,.htm,application/zip" hidden />
     </div>
-    <textarea id="body" name="body" class="body" placeholder="Start writing… (you can also drag photos here or paste them)">{f.body}</textarea>
+    <div id="import-panel" class="notice import-panel" hidden>
+      <p><b>This zip has several documents.</b> Which one is the post?</p>
+      <select id="import-choice"></select>
+      <div class="actions"><button type="button" id="import-go" class="small">Import this one</button><button type="button" id="import-cancel" class="secondary small">Cancel</button></div>
+    </div>
+    <textarea id="body" name="body" class="body" placeholder="Start writing… (you can also drag photos or a .zip here, or paste photos)">{f.body}</textarea>
     <p id="photo-status" class="status" hidden></p>
     <div id="preview" class="preview" hidden></div>
 
@@ -112,6 +121,7 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
 
 <script>
   import { marked } from "marked";
+  import { readArchive, buildPost, sanitize, type Archive } from "../../lib/import-doc";
 
   const form = document.getElementById("editor") as HTMLFormElement;
   const status = document.getElementById("status")!;
@@ -134,7 +144,7 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
       const showPreview = btn.dataset.tab === "preview";
       document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
       if (showPreview) {
-        preview.innerHTML = await marked.parse(body.value);
+        preview.innerHTML = await marked.parse(sanitize(body.value));
         // Photos uploaded in this session aren't on the live site until it rebuilds: show the local copy.
         preview.querySelectorAll("img").forEach((img) => {
           const local = localCopies.get(img.getAttribute("src") ?? "");
@@ -241,6 +251,18 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
     return toBlob("image/jpeg", 0.82);
   }
 
+  /** Shrink and upload one image. Returns its public URL. */
+  async function uploadImage(file: File): Promise<{ url: string; blob: Blob; live: boolean }> {
+    const blob = await shrink(file);
+    const res = await fetch(`/api/admin/upload?name=${encodeURIComponent(file.name || "photo")}`, {
+      method: "POST", headers: { "content-type": blob.type || file.type }, body: blob,
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error ?? res.statusText);
+    localCopies.set(data.url, URL.createObjectURL(blob));
+    return { url: data.url, blob, live: data.live };
+  }
+
   async function uploadPhotos(files: File[]) {
     const images = files.filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
     if (!images.length) return;
@@ -249,13 +271,8 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
       const marker = `![Uploading ${file.name || "photo"}…]()`;
       insertAtCursor(marker);
       try {
-        const blob = await shrink(file);
-        const res = await fetch(`/api/admin/upload?name=${encodeURIComponent(file.name || "photo")}`, {
-          method: "POST", headers: { "content-type": blob.type || file.type }, body: blob,
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? res.statusText);
-        localCopies.set(data.url, URL.createObjectURL(blob));
+        const data = await uploadImage(file);
+        const blob = data.blob;
         body.value = body.value.replace(marker, `![${altFromName(file.name)}](${data.url})`);
         photoMsg(
           `Added ${images.length > 1 ? `${i + 1} of ${images.length}` : "your photo"} (${Math.round(blob.size / 1024)} KB, location data removed). ` +
@@ -278,12 +295,80 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
   body.addEventListener("drop", (e) => {
     const files = [...(e.dataTransfer?.files ?? [])];
     body.classList.remove("dropping");
-    if (files.length) { e.preventDefault(); uploadPhotos(files); }
+    if (!files.length) return;
+    e.preventDefault();
+    const doc = files.find((f) => /\.(zip|md|markdown|mdx|txt|html?)$/i.test(f.name));
+    if (doc && importBtn) startImport(doc);
+    else uploadPhotos(files);
   });
   body.addEventListener("paste", (e) => {
     const files = [...(e.clipboardData?.files ?? [])];
     if (files.length) { e.preventDefault(); uploadPhotos(files); }
   });
+  // ---------- Import a post from a zip / .md / .html ----------
+  const importBtn = document.getElementById("import-btn") as HTMLButtonElement | null;
+  const importInput = document.getElementById("import-input") as HTMLInputElement;
+  const importPanel = document.getElementById("import-panel")!;
+  const importChoice = document.getElementById("import-choice") as HTMLSelectElement;
+  let pending: Archive | null = null;
+  const field = (name: string) => form.querySelector<HTMLInputElement>(`[name=${name}]`);
+
+  async function startImport(file: File) {
+    importPanel.hidden = true;
+    if ((body.value.trim() || field("title")?.value.trim()) && !confirm("Importing replaces the title and text in this editor. Continue?")) return;
+    photoMsg(`Opening ${file.name}…`);
+    try {
+      const archive = await readArchive(file);
+      if (archive.docs.length === 1) return importDoc(archive, archive.docs[0]);
+      pending = archive;
+      importChoice.replaceChildren(...archive.docs.map((d) => Object.assign(document.createElement("option"), { value: d, textContent: d })));
+      importPanel.hidden = false;
+      photoMsg("");
+    } catch (err) { photoMsg((err as Error).message, true); }
+  }
+
+  async function importDoc(archive: Archive, doc: string) {
+    importPanel.hidden = true;
+    const post = buildPost(archive, doc);
+    const set = (name: string, v?: string) => { const el = field(name); if (el && v !== undefined) el.value = v; };
+    set("title", post.title);
+    set("date", post.date);
+    set("summary", post.summary ?? "");
+    set("tags", post.tags.join(", "));
+    set("slug", "");
+    body.value = post.body;
+    dirty = true;
+    setStatus("Unsaved changes");
+
+    const failed: string[] = [];
+    let live = false;
+    for (const [i, img] of post.images.entries()) {
+      photoMsg(`Uploading photo ${i + 1} of ${post.images.length} from the zip…`);
+      try {
+        const r = await uploadImage(new File([img.bytes as Uint8Array<ArrayBuffer>], img.name, { type: img.type }));
+        live ||= r.live;
+        body.value = body.value.split(`![](${img.token})`).join(`![${altFromName(img.name)}](${img.token})`).split(img.token).join(r.url);
+      } catch {
+        failed.push(img.name);
+        body.value = body.value.split(`](${img.token})`).join(`](#couldnt-import-${encodeURIComponent(img.name)})`);
+      }
+    }
+    const done = post.images.length - failed.length;
+    const notes = [
+      `Imported “${post.title}”${done ? ` with ${done} photo${done === 1 ? "" : "s"}` : ""}. Check it, pick a section, and press Save.`,
+      failed.length ? `Couldn't import: ${failed.join(", ")} (HEIC or SVG? Export as JPEG/PNG and add them with 📷).` : "",
+      post.missing.length ? `Not in the zip: ${post.missing.slice(0, 5).join(", ")}${post.missing.length > 5 ? "…" : ""}.` : "",
+      live && done ? "Photos appear on the live site after the next rebuild." : "",
+    ].filter(Boolean).join(" ");
+    photoMsg(notes, failed.length > 0 || post.missing.length > 0);
+    field("title")?.focus();
+  }
+
+  importBtn?.addEventListener("click", () => importInput.click());
+  importInput.addEventListener("change", () => { const f = importInput.files?.[0]; importInput.value = ""; if (f) startImport(f); });
+  document.getElementById("import-go")!.addEventListener("click", () => { if (pending) importDoc(pending, importChoice.value); });
+  document.getElementById("import-cancel")!.addEventListener("click", () => { importPanel.hidden = true; pending = null; });
+
   document.addEventListener("keydown", (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); save(); }
   });
