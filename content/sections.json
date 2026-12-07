@@ -1,8 +1,8 @@
 [
   {
-    "slug": "blog",
-    "title": "Writing",
-    "description": "Thoughts, lessons, and things I'd tell a friend."
+    "slug": "problems_i_solve",
+    "title": "Problems I solve",
+    "description": "Real problems, how I approached them, and what worked."
   },
   {
     "slug": "tea",
@@ -13,10 +13,5 @@
     "slug": "fermentations",
     "title": "Fermentations",
     "description": "Kombucha, kimchi, sourdough — logs of my live cultures."
-  },
-  {
-    "slug": "problems_i_solve",
-    "title": "Problems I solve",
-    "description": "Real problems, how I approached them, and what worked."
   }
 ]
