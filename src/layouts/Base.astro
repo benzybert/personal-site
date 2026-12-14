@@ -3,6 +3,7 @@ import "../styles/site.css";
 import { site } from "../../site.config";
 import HumanBadge from "../components/HumanBadge.astro";
 import Analytics from "@vercel/analytics/astro";
+import { audienceCss, detectConfig, sectionAudiences, visAttr } from "../lib/audience-rules";
 
 interface Props { title?: string; description?: string; aiAssisted?: boolean; }
 const { title, description = site.tagline, aiAssisted = false } = Astro.props;
@@ -19,6 +20,48 @@ const current = "/" + (Astro.url.pathname.split("/")[1] ?? "");
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
     <link rel="alternate" type="application/rss+xml" title={site.name} href="/rss.xml" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline define:vars={{ AUDIENCES: detectConfig() }}>
+      // Which version of the site is this visitor seeing? (see src/lib/audience-rules.ts)
+      // ?from=<audience> or a matching referrer (e.g. linkedin.com) picks one for this visit;
+      // ?from=everyone goes back to the normal site.
+      try {
+        var KEY = "site-audience", q = new URLSearchParams(location.search);
+        var pick = (q.get("from") || q.get("for") || "").toLowerCase(), aud = null;
+        var known = function (id) { return AUDIENCES.some(function (a) { return a.id === id; }); };
+        if (pick) {
+          if (known(pick)) aud = pick;
+          if (known(pick) || pick === "everyone") {
+            sessionStorage.setItem(KEY, aud || "everyone");
+            q.delete("from"); q.delete("for");
+            history.replaceState(history.state, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+          }
+        } else {
+          var ref = ""; try { ref = new URL(document.referrer).hostname.replace(/^www\./, ""); } catch (e) {}
+          var utm = (q.get("utm_source") || "").toLowerCase();
+          if (ref && ref !== location.hostname) {
+            AUDIENCES.forEach(function (a) {
+              if (!aud && a.detect.some(function (h) { return ref === h || ref.slice(-h.length - 1) === "." + h; })) aud = a.id;
+            });
+          }
+          if (!aud && known(utm)) aud = utm;
+          if (aud) sessionStorage.setItem(KEY, aud);
+          else aud = sessionStorage.getItem(KEY);
+        }
+        if (aud && known(aud)) {
+          document.documentElement.setAttribute("data-aud", aud);
+          // Only you (a browser that's logged into the admin) see which version this is.
+          if (localStorage.getItem("site-owner") === "1") document.addEventListener("DOMContentLoaded", function () {
+            var name = AUDIENCES.filter(function (a) { return a.id === aud; })[0].name;
+            var pill = document.createElement("p");
+            pill.className = "aud-pill";
+            pill.innerHTML = "Viewing as: <b></b> · <a href='?from=everyone'>back to normal</a>";
+            pill.querySelector("b").textContent = name;
+            document.body.appendChild(pill);
+          });
+        }
+      } catch (e) {}
+    </script>
+    <style is:inline set:html={audienceCss()}></style>
     <script is:inline>
       // Visitor stats (Vercel Web Analytics: no cookies, no personal data).
       // Browsers where you've logged into /admin are marked as yours and not counted.
@@ -34,7 +77,7 @@ const current = "/" + (Astro.url.pathname.split("/")[1] ?? "");
       <a class="home" href="/">{site.name}</a>
       <nav>
         {site.sections.map((s) => (
-          <a href={`/${s.slug}`} aria-current={current === `/${s.slug}` ? "page" : undefined}>/{s.slug}</a>
+          <a href={`/${s.slug}`} aria-current={current === `/${s.slug}` ? "page" : undefined} data-vis={visAttr(sectionAudiences(s.slug))}>/{s.slug}</a>
         ))}
         <a href="/now" aria-current={current === "/now" ? "page" : undefined}>/now</a>
       </nav>

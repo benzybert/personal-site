@@ -3,6 +3,7 @@
 import { getStore, assertContentPath } from "./store";
 import { parseMarkdown, serializeMarkdown, slugify } from "./markdown-file";
 import { liveSlugs } from "./sections";
+import { getLiveAudiences, cleanVisibleTo } from "./audiences";
 import { HttpError } from "./errors";
 
 export { HttpError };
@@ -19,13 +20,18 @@ export type SaveInput = {
   tags?: string | string[];
   /** AI helped write this post. Left out = keep what the file already says. */
   aiAssisted?: boolean;
+  /** Audience ids that see it in lists. null = everyone. Left out = keep what the file says. */
+  visibleTo?: string[] | null;
   body: string;
 };
 
 export type SaveResult = { path: string; sha?: string; url: string; draft: boolean };
 
 export const publicUrl = (section: string, slug: string) =>
-  section === "pages" ? (slug === "home" ? "/" : `/${slug}`) : `/${section}/${slug}`;
+  section !== "pages" ? `/${section}/${slug}`
+    : slug === "home" ? "/"
+    : slug.startsWith("home-") ? `/?from=${slug.slice(5)}` // an audience's own intro
+    : `/${slug}`;
 
 export async function savePost(b: SaveInput, via: string): Promise<SaveResult> {
   const isPage = b.section === "pages";
@@ -52,6 +58,9 @@ export async function savePost(b: SaveInput, via: string): Promise<SaveResult> {
   const prev = existing ? parseMarkdown(existing.content) : ({} as Record<string, unknown>);
   const today = new Date().toISOString().slice(0, 10);
   const tags = Array.isArray(b.tags) ? b.tags : (b.tags ?? "").split(",");
+  const visibleTo = b.visibleTo === undefined || isPage
+    ? undefined
+    : cleanVisibleTo(b.visibleTo, (await getLiveAudiences()).audiences);
   const fields = isPage
     ? { ...prev, title: b.title.trim(), updated: today, body: b.body }
     : {
@@ -62,6 +71,7 @@ export async function savePost(b: SaveInput, via: string): Promise<SaveResult> {
         draft: !!b.draft,
         tags: tags.map((t) => String(t).trim()).filter(Boolean),
         ai_assisted: b.aiAssisted ?? !!prev.ai_assisted,
+        visible_to: visibleTo === undefined ? prev.visible_to : visibleTo ?? undefined,
         body: b.body,
       };
   const content = serializeMarkdown(fields as Parameters<typeof serializeMarkdown>[0]);
@@ -74,17 +84,18 @@ export async function savePost(b: SaveInput, via: string): Promise<SaveResult> {
   return { path, sha, url: publicUrl(b.section, slug), draft: !isPage && !!b.draft };
 }
 
-export type PostSummary = { path: string; section: string; slug: string; title: string; date: string; draft: boolean };
+export type PostSummary = { path: string; section: string; slug: string; title: string; date: string; draft: boolean; visibleTo?: string[] | undefined };
 
 export async function listPosts(): Promise<PostSummary[]> {
   const store = getStore();
   const files = (await store.list("content")).filter((f) => !f.path.startsWith("content/pages/"));
-  const rows = await Promise.all(files.map(async (f) => {
+  const rows = await Promise.all(files.map(async (f): Promise<PostSummary | null> => {
     const file = await store.read(f.path);
     if (!file) return null;
     const p = parseMarkdown(file.content);
     const [, section, name] = f.path.split("/");
-    return { path: f.path, section, slug: name.replace(/\.md$/, ""), title: p.title, date: p.date, draft: !!p.draft };
+    return { path: f.path, section, slug: name.replace(/\.md$/, ""), title: p.title, date: p.date, draft: !!p.draft,
+      visibleTo: Array.isArray(p.visible_to) ? (p.visible_to as unknown[]).map(String) : undefined };
   }));
   return rows.filter((r): r is PostSummary => !!r).sort((a, b) => b.date.localeCompare(a.date));
 }

@@ -34,6 +34,18 @@ In the editor, click **📦 Import** (or drop the file onto the text box). It ta
 
 Every page shows a "Written by a human, not by AI" badge linking to `/human` (edit it in the admin under Pages). If AI helped write a post, tick **AI helped write this** in the editor and that post shows "Drafted with AI help, edited by me" instead. Posts sent in by an assistant through `/api/v1` are ticked automatically; untick it once you've rewritten one yourself.
 
+## Audiences (a LinkedIn version of the site)
+
+Different visitors can see a different version of the site. In **/admin/audiences** each audience gets:
+
+- **A special link**, e.g. `https://your-site/?from=linkedin`. Put it on your LinkedIn profile. Visitors who come from a listed site (the referrer: `linkedin.com`, `lnkd.in`, the LinkedIn Android app) are recognized automatically too, but LinkedIn's app often hides where people came from, so the link is the reliable way.
+- **Its own intro and tagline** on the home page (`content/pages/home-<id>.md`).
+- **Which sections and posts it sees** in the menu, on the home page and in lists. Each post can also be set in the editor under "Who sees it". RSS always follows "Everyone else".
+
+A visitor stays in their audience for the rest of their visit; `?from=everyone` switches back. When you're logged in, a small "Viewing as" label tells you which version you're looking at. Settings live in `content/audiences.json` and a post's `visible_to:` frontmatter.
+
+This is curation, not a lock: the site is public, so a hidden post still opens for anyone who has its direct link. Keep anything private as a draft.
+
 ## Run it locally
 
 ```bash
@@ -126,6 +138,7 @@ Sources live in `src/lib/sources/`. Each one is about 30 lines: a file that expo
 ```
 site.config.ts           your name, tagline, links
 content/sections.json    your sections (edited from /admin/sections)
+content/audiences.json   who sees what (edited from /admin/audiences)
 content/                 ← your writing (markdown)
 src/pages/               public pages + /admin + /api/admin
 src/lib/store.ts         saves to GitHub (prod) or ./content (local)

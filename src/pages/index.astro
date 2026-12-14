@@ -1,35 +1,51 @@
 ---
 import Base from "../layouts/Base.astro";
-import { getEntry, render } from "astro:content";
+import { getCollection, render } from "astro:content";
 import { site } from "../../site.config";
-import { getPosts, urlOf, fmtDate, sectionOf } from "../lib/content";
+import { getPosts, urlOf, fmtDate, sectionOf, latestPerAudience } from "../lib/content";
+import { audiences, sectionAudiences, visAttr } from "../lib/audience-rules";
 
-const home = await getEntry("pages", "home");
-const { Content } = home ? await render(home) : { Content: null };
-const latest = (await getPosts()).slice(0, 8);
+// Each audience can have its own intro (content/pages/home-<id>.md) and tagline.
+// Everyone without their own sees the normal ones. See src/lib/audience-rules.ts.
+const pages = await getCollection("pages");
+const intros = await Promise.all(audiences.map(async (a) => {
+  const entry = pages.find((p) => p.id === (a.id === "everyone" ? "home" : `home-${a.id}`));
+  return { id: a.id, Content: entry ? (await render(entry)).Content : null };
+}));
+const ownIntro = intros.filter((i) => i.Content && i.id !== "everyone").map((i) => i.id);
+const DefaultIntro = intros.find((i) => i.id === "everyone")?.Content;
+const otherIntros = intros.filter((i) => ownIntro.includes(i.id));
+const withTagline = audiences.filter((a) => a.tagline && a.id !== "everyone");
+const latest = latestPerAudience(await getPosts(), 8);
+const others = (ids: string[]) => audiences.map((a) => a.id).filter((id) => !ids.includes(id));
 ---
 <Base>
   <h1>{site.name}</h1>
-  <p class="meta">{site.tagline}</p>
-  <div class="lede">{Content && <Content />}</div>
+  <p class="meta" data-vis={visAttr(others(withTagline.map((a) => a.id)))}>{audiences[0].tagline || site.tagline}</p>
+  {withTagline.map((a) => <p class="meta" data-vis={a.id}>{a.tagline}</p>)}
+
+  <div class="lede" data-vis={visAttr(others(ownIntro))}>{DefaultIntro && <DefaultIntro />}</div>
+  {otherIntros.map(({ id, Content }) => <div class="lede" data-vis={id}>{Content && <Content />}</div>)}
 
   <dl class="sections">
     {site.sections.map((s) => (
-      <>
+      <div data-vis={visAttr(sectionAudiences(s.slug))}>
         <dt><a href={`/${s.slug}`}>/{s.slug}</a></dt>
         <dd>{s.description}</dd>
-      </>
+      </div>
     ))}
-    <dt><a href="/now">/now</a></dt>
-    <dd>What I'm focused on at this point in my life.</dd>
+    <div>
+      <dt><a href="/now">/now</a></dt>
+      <dd>What I'm focused on at this point in my life.</dd>
+    </div>
   </dl>
 
   {latest.length > 0 && (
     <>
       <h2>Latest</h2>
       <ul class="posts">
-        {latest.map((p) => (
-          <li>
+        {latest.map(({ post: p, ids }) => (
+          <li data-vis={visAttr(ids)}>
             <time datetime={p.data.date.toISOString()}>{fmtDate(p.data.date)}</time>
             <a href={urlOf(p)}>{p.data.title}</a>
             <small class="meta"> · /{sectionOf(p)}</small>

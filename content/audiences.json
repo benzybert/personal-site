@@ -1,0 +1,17 @@
+[
+  {
+    "id": "everyone",
+    "name": "Everyone else",
+    "sections": null
+  },
+  {
+    "id": "linkedin",
+    "name": "LinkedIn visitors",
+    "detect": [
+      "linkedin.com",
+      "lnkd.in",
+      "com.linkedin.android"
+    ],
+    "sections": null
+  }
+]

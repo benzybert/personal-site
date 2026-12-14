@@ -71,3 +71,11 @@ article img { display: block; margin: 1.5rem auto; border-radius: 4px; }
 .human-badge.ai:hover { background: transparent; color: var(--text) !important; }
 .authorship { margin: 2rem 0 0; }
 .site-footer .badge-row { margin: 0 0 .8rem; }
+
+/* Audiences: shown only to you, when you preview the site as another audience */
+.aud-pill {
+  position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); margin: 0;
+  background: var(--text); color: var(--bg); padding: .4rem .9rem; border-radius: 999px;
+  font-size: .85rem; box-shadow: 0 2px 10px rgb(0 0 0 / .2); white-space: nowrap; z-index: 10;
+}
+.aud-pill a { color: inherit; }

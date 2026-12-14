@@ -1,10 +1,11 @@
 import rss from "@astrojs/rss";
 import type { APIContext } from "astro";
 import { site } from "../../site.config";
-import { getPosts, urlOf } from "../lib/content";
+import { getPosts, urlOf, forEveryone } from "../lib/content";
 
 export async function GET(context: APIContext) {
-  const posts = await getPosts();
+  // The feed is the normal version of the site: posts shown to "everyone".
+  const posts = (await getPosts()).filter(forEveryone);
   return rss({
     title: site.name,
     description: site.tagline,

@@ -9,6 +9,7 @@ const frontmatter = z.object({
   draft: z.boolean().default(false),
   tags: z.array(z.string()).default([]),
   ai_assisted: z.boolean().default(false), // true = AI helped write it; the post says so
+  visible_to: z.array(z.string()).optional(), // audiences that see it in lists; left out = everyone
 });
 
 // Every markdown file in content/<section>/ is a post. id = "<section>/<slug>".

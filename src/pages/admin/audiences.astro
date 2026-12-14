@@ -1,0 +1,276 @@
+---
+export const prerender = false;
+import Admin from "../../layouts/Admin.astro";
+import { getStore } from "../../lib/store";
+import { getLiveSections } from "../../lib/sections";
+import { getLiveAudiences } from "../../lib/audiences";
+import { listPosts } from "../../lib/posts";
+import { site } from "../../../site.config";
+
+let error = "";
+let posts: Awaited<ReturnType<typeof listPosts>> = [];
+let pages: string[] = [];
+const { sections } = await getLiveSections();
+const { audiences, sha } = await getLiveAudiences();
+try {
+  const store = getStore();
+  posts = await listPosts();
+  pages = (await store.list("content/pages")).map((f) => f.path.split("/").pop()!.replace(/\.md$/, ""));
+} catch (e) { error = (e as Error).message; }
+
+const data = {
+  sha: sha ?? "",
+  siteUrl: site.url.replace(/\/$/, ""),
+  tagline: site.tagline,
+  sections: sections.map(({ slug, title }) => ({ slug, title })),
+  audiences: audiences.map((a) => ({
+    ...a,
+    detect: a.detect ?? [],
+    tagline: a.tagline ?? "",
+    existing: true,
+    intro: pages.includes(a.id === "everyone" ? "home" : `home-${a.id}`),
+  })),
+  posts: posts.map(({ path, title, section, draft, visibleTo }) => ({ path, title, section, draft, visibleTo: visibleTo ?? null })),
+};
+---
+<Admin title="Audiences">
+  <h1>Audiences</h1>
+  <p class="status">
+    Show a different version of your site to different visitors. Someone who arrives from LinkedIn
+    (or through the audience's special link) sees that version for the rest of their visit:
+    its own intro and tagline, and only the sections and posts you choose.
+  </p>
+  <p class="notice status">
+    <b>Good to know:</b> this decides what each audience sees on the home page, in the menu and in lists.
+    It isn't a lock: any published post still opens for anyone who has its direct link.
+    For something private, keep it a draft.
+  </p>
+  {error && <p class="notice status error">{error}</p>}
+
+  <div id="list" class="aud-list"></div>
+
+  <details class="add-section" id="add">
+    <summary class="btn secondary">+ Add an audience</summary>
+    <div class="card">
+      <div class="row">
+        <div>
+          <label for="new-name">Who are they?</label>
+          <input id="new-name" type="text" placeholder="Recruiters, Conference people, Friends…" maxlength="40" />
+        </div>
+        <div>
+          <label for="new-id">Link name <span class="status">(auto)</span></label>
+          <div class="slug-input"><span>?from=</span><input id="new-id" type="text" placeholder="recruiters" maxlength="30" /></div>
+        </div>
+      </div>
+      <div class="actions"><button type="button" id="add-btn" class="secondary">Add</button><span id="add-status" class="status error"></span></div>
+    </div>
+  </details>
+
+  <h2>Who sees which post</h2>
+  <p class="status">Untick a box to keep a post off that audience's home page and lists. A dash means its whole section is hidden from them.</p>
+  <div class="matrix-wrap"><table id="matrix" class="matrix"></table></div>
+
+  <div class="actions sticky-save">
+    <button id="save" disabled>Save</button>
+    <button id="reset" class="secondary" type="button" disabled>Undo changes</button>
+    <span id="status" class="status"></span>
+  </div>
+
+  <script type="application/json" id="data" set:html={JSON.stringify(data).replace(/</g, "\\u003c")} />
+</Admin>
+
+<script>
+  type Aud = { id: string; name: string; detect: string[]; sections: string[] | null; tagline: string; existing: boolean; intro: boolean; removed?: boolean };
+  type PostRow = { path: string; title: string; section: string; draft: boolean; visibleTo: string[] | null };
+  type Data = { sha: string; siteUrl: string; tagline: string; sections: { slug: string; title: string }[]; audiences: Aud[]; posts: PostRow[] };
+  const initial = JSON.parse(document.getElementById("data")!.textContent!) as Data;
+  let auds: Aud[] = structuredClone(initial.audiences);
+  let posts: PostRow[] = structuredClone(initial.posts);
+  let touched = new Set<string>();
+  let saved = false;
+
+  const list = document.getElementById("list")!;
+  const matrix = document.getElementById("matrix")!;
+  const save = document.getElementById("save") as HTMLButtonElement;
+  const reset = document.getElementById("reset") as HTMLButtonElement;
+  const status = document.getElementById("status")!;
+  const EVERYONE = "everyone";
+
+  const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
+  const live = () => auds.filter((a) => !a.removed);
+  const dirty = () => JSON.stringify(auds) !== JSON.stringify(initial.audiences) || touched.size > 0;
+  const seesSection = (a: Aud, slug: string) => !a.sections || a.sections.includes(slug);
+  const seesPost = (a: Aud, p: PostRow) => !p.visibleTo || p.visibleTo.includes(a.id);
+
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: (Node | string | false | null | undefined)[]) => {
+    const e = Object.assign(document.createElement(tag), props);
+    e.append(...kids.filter((k): k is Node | string => !!k));
+    return e;
+  };
+  const field = (label: string, input: HTMLElement, hint?: string) =>
+    el("label", { className: "aud-field" }, el("span", {}, label, hint && el("span", { className: "status" }, ` ${hint}`)), input);
+
+  function card(a: Aud, i: number) {
+    const everyone = a.id === EVERYONE;
+    const c = el("div", { className: `card aud-card${a.removed ? " removed" : ""}` });
+
+    const name = el("input", { type: "text", value: a.name, maxLength: 40, disabled: a.removed, ariaLabel: "Name" });
+    name.oninput = () => { a.name = name.value; renderMatrix(); update(); };
+    const del = everyone ? null : el("button", { type: "button", className: a.removed ? "secondary small" : "danger small", textContent: a.removed ? "Undo remove" : "Remove" });
+    if (del) del.onclick = () => { if (!a.existing) auds.splice(i, 1); else a.removed = !a.removed; render(); };
+    c.append(el("div", { className: "aud-head" }, name, del));
+
+    if (a.removed) {
+      c.append(el("p", { className: "status" }, "Will be removed when you save. Their special link will show the normal site."));
+      return c;
+    }
+
+    const link = `${initial.siteUrl}/?from=${a.id}`;
+    if (everyone) {
+      c.append(el("p", { className: "status" }, "Anyone who isn't in another audience: people from Google, a friend's link, typing your address…"));
+    } else {
+      const copy = el("button", { type: "button", className: "secondary small", textContent: "Copy" });
+      copy.onclick = async () => { await navigator.clipboard.writeText(link); copy.textContent = "Copied ✓"; setTimeout(() => (copy.textContent = "Copy"), 1500); };
+      c.append(el("div", { className: "aud-link" },
+        el("span", {}, "Their special link:"), el("code", {}, link), copy,
+        a.existing ? null : el("span", { className: "status" }, "(works after you save)")));
+
+      const detect = el("input", { type: "text", value: a.detect.join(", "), placeholder: "linkedin.com, lnkd.in" });
+      detect.oninput = () => { a.detect = detect.value.split(/[\s,]+/).map((h) => h.trim().toLowerCase()).filter(Boolean); update(); };
+      c.append(field("Also recognized when they come from", detect, "(sites, comma separated)"));
+    }
+
+    const tagline = el("input", { type: "text", value: a.tagline, maxLength: 160, placeholder: initial.tagline });
+    tagline.oninput = () => { a.tagline = tagline.value; update(); };
+    c.append(field("Tagline under your name", tagline, everyone ? "(empty = the one in site.config.ts)" : "(empty = the normal one)"));
+
+    const boxes = el("div", { className: "sources" }, ...initial.sections.map((s) => {
+      const box = el("input", { type: "checkbox", checked: seesSection(a, s.slug) });
+      box.onchange = () => {
+        const on = initial.sections.filter((x) => (x.slug === s.slug ? box.checked : seesSection(a, x.slug))).map((x) => x.slug);
+        a.sections = on.length === initial.sections.length ? null : on;
+        renderMatrix(); update();
+      };
+      return el("label", {}, box, `/${s.slug}`);
+    }));
+    c.append(el("div", { className: "aud-field" }, el("span", {}, "Sections they see"), boxes));
+
+    const page = everyone ? "home" : `home-${a.id}`;
+    const introHref = a.intro
+      ? `/admin/edit?path=${encodeURIComponent(`content/pages/${page}.md`)}`
+      : `/admin/edit?section=pages&slug=${page}&title=${encodeURIComponent(`Home intro: ${a.name}`)}&body=${encodeURIComponent(
+          `Hi, I'm … [Write the first thing ${a.name.toLowerCase()} should know about you: what you do, what you're good at, and how to reach you.]\n`)}`;
+    c.append(el("div", { className: "aud-links" },
+      a.existing
+        ? el("a", { className: "btn secondary small", href: introHref }, a.intro ? "Edit their intro" : everyone ? "Write the intro" : "Write an intro for them")
+        : el("span", { className: "status" }, "Save first, then you can write their intro."),
+      !everyone && a.existing && !a.intro && el("span", { className: "status" }, "Until then they see your normal intro."),
+      a.existing && el("a", { href: everyone ? "/?from=everyone" : `/?from=${a.id}`, target: "_blank" }, "Preview the site as them ↗"),
+    ));
+    return c;
+  }
+
+  function renderMatrix() {
+    const cols = live();
+    matrix.replaceChildren(
+      el("thead", {}, el("tr", {}, el("th", {}, "Post"), ...cols.map((a) => el("th", { scope: "col" }, a.name || a.id)))),
+      el("tbody", {}, ...(posts.length ? posts.map((p) => el("tr", {},
+        el("td", {}, el("a", { href: `/admin/edit?path=${encodeURIComponent(p.path)}` }, p.title || p.path), " ",
+          el("span", { className: "status" }, `/${p.section}`), p.draft && " ", p.draft && el("span", { className: "pill" }, "draft")),
+        ...cols.map((a) => {
+          if (!seesSection(a, p.section)) return el("td", { className: "status", title: `/${p.section} is hidden from ${a.name}` }, "–");
+          const box = el("input", { type: "checkbox", checked: seesPost(a, p), ariaLabel: `${p.title}: ${a.name}` });
+          box.onchange = () => {
+            const ids = live().filter((x) => (x.id === a.id ? box.checked : seesPost(x, p))).map((x) => x.id);
+            p.visibleTo = ids.length === live().length ? null : ids;
+            touched.add(p.path);
+            update();
+          };
+          return el("td", {}, box);
+        }),
+      )) : [el("tr", {}, el("td", { className: "status" }, "No posts yet."))])),
+    );
+  }
+
+  function render() {
+    list.replaceChildren(...auds.map(card));
+    renderMatrix();
+    update();
+  }
+
+  /** Who sees a post once saved: removed audiences dropped. Empty = nobody, not allowed. */
+  const effective = (p: PostRow) => live().filter((a) => seesPost(a, p)).map((a) => a.id);
+
+  function problem(): string {
+    for (const a of live()) if (!a.name.trim()) return "Every audience needs a name.";
+    for (const a of live()) for (const h of a.detect) if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h)) return `"${h}" doesn't look like a site name (e.g. linkedin.com).`;
+    const orphan = posts.find((p) => effective(p).length === 0);
+    if (orphan) return `"${orphan.title}" would be shown to nobody. Tick at least one box (or make it a draft).`;
+    return "";
+  }
+
+  function update() {
+    const d = dirty();
+    const p = problem();
+    save.disabled = !d || !!p;
+    reset.disabled = !d;
+    status.classList.toggle("error", !!p && d);
+    status.textContent = d ? (p || "Unsaved changes.") : "";
+  }
+
+  // Add an audience
+  const nn = document.getElementById("new-name") as HTMLInputElement;
+  const ni = document.getElementById("new-id") as HTMLInputElement;
+  const addStatus = document.getElementById("add-status")!;
+  let idTouched = false;
+  nn.oninput = () => { if (!idTouched) ni.value = slugify(nn.value); };
+  ni.oninput = () => { idTouched = true; };
+  document.getElementById("add-btn")!.onclick = () => {
+    const id = (ni.value || slugify(nn.value)).trim().toLowerCase();
+    const name = nn.value.trim();
+    addStatus.textContent = "";
+    if (!name) return (addStatus.textContent = "Give them a name.");
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) return (addStatus.textContent = "The link name can only use lowercase letters, numbers and -.");
+    if (id === EVERYONE || auds.some((a) => a.id === id)) return (addStatus.textContent = `"${id}" already exists.`);
+    auds.push({ id, name, detect: [], sections: null, tagline: "", existing: false, intro: false });
+    nn.value = ni.value = ""; idTouched = false;
+    (document.getElementById("add") as HTMLDetailsElement).open = false;
+    render();
+  };
+
+  reset.onclick = () => { auds = structuredClone(initial.audiences); posts = structuredClone(initial.posts); touched = new Set(); render(); };
+
+  save.onclick = async () => {
+    save.disabled = true;
+    status.classList.remove("error");
+    status.textContent = "Saving…";
+    try {
+      const ids = live().map((a) => a.id);
+      const changed = Object.fromEntries(posts.filter((p) => touched.has(p.path)).map((p) => {
+        const who = effective(p);
+        return [p.path, who.length === ids.length ? null : who];
+      }));
+      const res = await fetch("/api/admin/audiences", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          sha: initial.sha || undefined,
+          audiences: live().map(({ id, name, detect, sections, tagline }) => ({ id, name, detect, sections, tagline })),
+          posts: changed,
+        }),
+      });
+      const out = await res.json();
+      if (!res.ok) throw new Error(out.error ?? res.statusText);
+      status.textContent = out.live ? "Saved. The live site updates in about a minute." : "Saved.";
+      saved = true;
+      setTimeout(() => location.reload(), 1200);
+    } catch (err) {
+      status.textContent = (err as Error).message;
+      status.classList.add("error");
+      save.disabled = false;
+    }
+  };
+
+  window.addEventListener("beforeunload", (e) => { if (dirty() && !saved) e.preventDefault(); });
+  render();
+</script>

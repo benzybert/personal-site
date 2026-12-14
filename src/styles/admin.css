@@ -127,3 +127,23 @@ body.admin { max-width: 52rem; font-family: ui-sans-serif, system-ui, -apple-sys
 .admin .post-state.live::before { content: "●"; color: #2e7d4f; }
 .admin .post-state.draft { color: var(--muted); }
 @media (prefers-color-scheme: dark) { .admin .post-state.live, .admin .post-state.live::before { color: #5cc98a; } }
+
+/* Audiences */
+.admin .aud-list { display: grid; gap: .8rem; margin: 1.2rem 0; }
+.admin .aud-card { display: grid; gap: .6rem; }
+.admin .aud-card.removed { opacity: .65; }
+.admin .aud-card.removed .aud-head input { text-decoration: line-through; }
+.admin .aud-head { display: flex; gap: .6rem; align-items: center; }
+.admin .aud-head input { font-weight: 600; }
+.admin .aud-field { display: grid; gap: .25rem; font-weight: 400; margin: 0; }
+.admin .aud-field > span:first-child { font-weight: 600; font-size: .85rem; }
+.admin .aud-link { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; font-size: .9rem; }
+.admin .aud-link code { word-break: break-all; }
+.admin .aud-links { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; }
+.admin .matrix-wrap { overflow-x: auto; }
+.admin .matrix th:not(:first-child), .admin .matrix td:not(:first-child) { text-align: center; width: 7rem; }
+.admin .matrix th { font-size: .8rem; }
+.admin .visible-to { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+.admin .visible-to label { display: inline-flex; gap: .35rem; align-items: center; font-weight: 400; margin: 0; }
+.admin .visible-to-set { border: 1px solid var(--rule); border-radius: 6px; padding: .4rem .8rem .6rem; margin: .8rem 0 0; }
+.admin .visible-to-set legend { font-weight: 600; font-size: .85rem; padding: 0 .3rem; }

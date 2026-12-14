@@ -4,6 +4,8 @@ import Admin from "../../layouts/Admin.astro";
 import { getLiveSections } from "../../lib/sections";
 import { getStore } from "../../lib/store";
 import { parseMarkdown } from "../../lib/markdown-file";
+import { getLiveAudiences } from "../../lib/audiences";
+import { publicUrl } from "../../lib/posts";
 
 const q = Astro.url.searchParams;
 const path = q.get("path");
@@ -11,7 +13,9 @@ let error = "";
 let sha = "";
 const { sections } = await getLiveSections();
 let section = q.get("section") ?? sections[0].slug;
-let slug = "";
+let slug = q.get("slug") ?? "";
+const { audiences } = await getLiveAudiences();
+let visibleTo: string[] | null = null;
 let f = {
   title: q.get("title") ?? "",
   date: new Date().toISOString().slice(0, 10),
@@ -31,6 +35,7 @@ if (path) {
       sha = file.sha ?? "";
       section = path.split("/")[1];
       slug = path.split("/").pop()!.replace(/\.md$/, "");
+      visibleTo = Array.isArray(p.visible_to) ? (p.visible_to as unknown[]).map(String) : null;
       f = { title: p.title, date: p.date, summary: p.summary ?? "", draft: !!p.draft, tags: (p.tags ?? []).join(", "), ai: !!p.ai_assisted, body: p.body };
     }
   } catch (e) { error = (e as Error).message; }
@@ -67,7 +72,7 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
           </div>
           <div>
             <label for="slug">URL slug</label>
-            <input id="slug" name="slug" type="text" value={slug} placeholder="auto from title" pattern="[a-z0-9][a-z0-9_-]*" />
+            <input id="slug" name="slug" type="text" value={slug} placeholder="auto from title" pattern="[a-z0-9][a-z0-9_\-]*" />
           </div>
           <div>
             <label for="date">Date</label>
@@ -91,6 +96,16 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
             </label>
           </div>
         </div>
+        {audiences.length > 1 && (
+          <fieldset class="visible-to-set">
+            <legend>Who sees it in lists <span class="status">(home page, section page, RSS · <a href="/admin/audiences">audiences</a>)</span></legend>
+            <div class="visible-to">
+              {audiences.map((a) => (
+                <label><input type="checkbox" name="aud" value={a.id} checked={!visibleTo || visibleTo.includes(a.id)} /> {a.name}</label>
+              ))}
+            </div>
+          </fieldset>
+        )}
       </>
     )}
 
@@ -119,7 +134,7 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
     <div class="actions">
       {!isPage && <button type="button" id="publish" hidden={!f.draft}>Publish</button>}
       <button type="submit" id="save" class={!isPage && f.draft ? "secondary" : ""}>{!isPage && f.draft ? "Save draft" : "Save"}</button>
-      <a id="view" class="btn secondary" href={path ? (isPage ? (slug === "home" ? "/" : `/${slug}`) : `/${section}/${slug}`) : "#"} target="_blank" hidden={!path}>View ↗</a>
+      <a id="view" class="btn secondary" href={path ? publicUrl(section, slug) : "#"} target="_blank" hidden={!path}>View ↗</a>
       {path && !isPage && <button type="button" class="danger" id="delete">Delete</button>}
       <span id="status" class="status"></span>
     </div>
@@ -163,8 +178,20 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
     }),
   );
 
+  // Audiences that see the post in lists: all ticked = everyone (null), none = not allowed.
+  const audBoxes = form.querySelectorAll<HTMLInputElement>("[name=aud]");
+  function audienceChoice(fd: FormData): string[] | null | undefined {
+    if (!audBoxes.length) return undefined;
+    const ids = fd.getAll("aud").map(String);
+    return ids.length === audBoxes.length ? null : ids;
+  }
+
   async function save() {
     const fd = new FormData(form);
+    if (audBoxes.length && !fd.getAll("aud").length) {
+      setStatus("Tick at least one audience under “Who sees it”. To hide a post from everyone, make it a draft.", true);
+      return;
+    }
     const payload = {
       originalPath: form.dataset.originalPath || undefined,
       sha: form.dataset.sha || undefined,
@@ -176,6 +203,7 @@ const options = sections.some((s) => s.slug === section) || isPage ? sections : 
       tags: String(fd.get("tags") ?? ""),
       draft: fd.get("draft") === "on",
       aiAssisted: form.querySelector("[name=ai]") ? fd.get("ai") === "on" : undefined,
+      visibleTo: audienceChoice(fd),
       body: body.value,
     };
     saveBtn.disabled = true;
