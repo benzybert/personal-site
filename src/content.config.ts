@@ -8,6 +8,7 @@ const frontmatter = z.object({
   summary: z.string().optional(),
   draft: z.boolean().default(false),
   tags: z.array(z.string()).default([]),
+  lang: z.enum(["en", "he"]).default("en"),
   ai_assisted: z.boolean().default(false), // true = AI helped write it; the post says so
   visible_to: z.array(z.string()).optional(), // audiences that see it in lists; left out = everyone
 });

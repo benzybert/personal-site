@@ -10,16 +10,14 @@ export type Section = {
 };
 
 export const site = {
-  name: "Your Name",
+  name: "Ben Zybert",
   url: "https://personal-site-seven-beta-93.vercel.app", // change when you add your own domain, used for RSS + canonical links
-  tagline: "I write about what I learn, brew, and fix.",
-  email: "you@example.com",
+  tagline: "I write here about health, tea, and things I'm figuring out.",
+  email: "", // TODO Ben: add an email you want public, or leave empty
   github: "benzybert",
 
   // Extra links shown in the footer of every page. Add as many as you like.
-  links: [
-    { label: "oura dashboard", url: "https://oura-care-platform.vercel.app" },
-  ],
+  links: [],
 
   sections: sectionsData as Section[],
 };
