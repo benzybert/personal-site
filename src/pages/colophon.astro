@@ -1,0 +1,11 @@
+---
+import Base from "../layouts/Base.astro";
+import { getEntry, render } from "astro:content";
+const entry = await getEntry("pages", "colophon");
+if (!entry) return Astro.redirect("/");
+const { Content } = await render(entry);
+---
+<Base title="Colophon">
+  <h1>{entry.data.title}</h1>
+  <Content />
+</Base>

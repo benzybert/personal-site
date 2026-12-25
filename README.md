@@ -1,5 +1,15 @@
 # My personal site
 
+## Write a post in 3 steps
+
+1. Go to `/admin` and log in.
+2. Click **New post**, pick a section — **Writing** for a real post, **Notes** for a three-line one — write, add a title and date. Hebrew is fine; set the language so it renders right-to-left.
+3. Press **Save**. That's a commit; the site rebuilds and the post is live in about a minute.
+
+Prefer files? Add one markdown file to `content/writing/` (or `content/notes/`), copy the frontmatter from an existing post, commit, push. Same result. **Content I liked:** one file per saved thing in `content/liked/` — paste the link, write your take in a line or two, save. Same 3 steps in the admin, section "Content I liked".
+
+The `/now` page is `content/pages/now.md` — edit it whenever life changes, and bump its `updated:` date.
+
 A small, fast, text-first personal website inspired by [sive.rs](https://sive.rs), plus a private admin where you write posts and get writing ideas from your own life (Todoist, Gmail, Calendar, GitHub).
 
 ```

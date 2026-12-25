@@ -1,6 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
-import { getCollection, render } from "astro:content";
+import { getCollection, getEntry, render } from "astro:content";
 import { site } from "../../site.config";
 import { getPosts, urlOf, fmtDate, sectionOf, latestPerAudience } from "../lib/content";
 import { audiences, sectionAudiences, visAttr } from "../lib/audience-rules";
@@ -17,15 +17,51 @@ const DefaultIntro = intros.find((i) => i.id === "everyone")?.Content;
 const otherIntros = intros.filter((i) => ownIntro.includes(i.id));
 const withTagline = audiences.filter((a) => a.tagline && a.id !== "everyone");
 const latest = latestPerAudience(await getPosts(), 8);
+const nowEntry = await getEntry("pages", "now");
+const NowContent = nowEntry ? (await render(nowEntry)).Content : null;
+const topics = [
+  { icon: "moon", title: "Health and sleep", line: "What the ring says, and what I do about it." },
+  { icon: "terminal", title: "Building software", line: "Backend systems that have to hold up." },
+  { icon: "tea", title: "Tea", line: "Drinking, buying, photographing, tasting." },
+  { icon: "pencil", title: "Writing", line: "In Hebrew and English, when something is worth saying." },
+  { icon: "sprout", title: "Startups", line: "Small things, tested on real people." },
+];
+const icons: Record<string, string> = {
+  moon: '<path d="M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5Z"/>',
+  terminal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/>',
+  tea: '<path d="M4 10h13v5a5 5 0 0 1-5 5h-3a5 5 0 0 1-5-5Z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 6c0-1.5 2-1.5 2-3M12 6c0-1.5 2-1.5 2-3"/>',
+  pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  sprout: '<path d="M12 21v-8"/><path d="M12 13c0-3.5-2.5-6-7-6 0 4.5 2.5 7 7 6ZM12 11c0-3 2-5.5 6-5.5 0 4-2 6-6 5.5Z"/>',
+};
 const others = (ids: string[]) => audiences.map((a) => a.id).filter((id) => !ids.includes(id));
 ---
 <Base>
-  <h1>{site.name}</h1>
+  <h1>I'm Ben</h1>
   <p class="meta" data-vis={visAttr(others(withTagline.map((a) => a.id)))}>{audiences[0].tagline || site.tagline}</p>
   {withTagline.map((a) => <p class="meta" data-vis={a.id}>{a.tagline}</p>)}
 
   <div class="lede" data-vis={visAttr(others(ownIntro))}>{DefaultIntro && <DefaultIntro />}</div>
   {otherIntros.map(({ id, Content }) => <div class="lede" data-vis={id}>{Content && <Content />}</div>)}
+
+  {NowContent && (
+    <section class="now-block">
+      <h2>Now {nowEntry?.data.updated && <small class="meta">· updated {fmtDate(nowEntry.data.updated)}</small>}</h2>
+      <NowContent />
+      <p class="meta"><a href="/now">/now</a></p>
+    </section>
+  )}
+
+  <section>
+    <h2>What I keep coming back to</h2>
+    <ul class="topics">
+      {topics.map((t) => (
+        <li>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" set:html={icons[t.icon]} />
+          <span><strong>{t.title}</strong> — {t.line}</span>
+        </li>
+      ))}
+    </ul>
+  </section>
 
   <dl class="sections">
     {site.sections.map((s) => (
@@ -48,7 +84,7 @@ const others = (ids: string[]) => audiences.map((a) => a.id).filter((id) => !ids
           <li data-vis={visAttr(ids)}>
             <time datetime={p.data.date.toISOString()}>{fmtDate(p.data.date)}</time>
             <a href={urlOf(p)}>{p.data.title}</a>
-            <small class="meta"> · /{sectionOf(p)}</small>
+            <small class="meta"> · {sectionOf(p) === "notes" ? "note" : "post"} · {p.data.lang === "he" ? "עברית" : "EN"} · /{sectionOf(p)}</small>
           </li>
         ))}
       </ul>

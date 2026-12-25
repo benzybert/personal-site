@@ -84,16 +84,27 @@ const current = "/" + (Astro.url.pathname.split("/")[1] ?? "");
     </header>
     <main><slot /></main>
     <footer class="site-footer">
+      <nav class="directory" aria-label="Directory">
+        <a href="/writing">★ Writing</a>
+        <a href="/notes">Notes</a>
+        <a href="/now">★ Now</a>
+        <a href="/liked">Content I liked</a>
+        <a href="/problems_i_solve">Problems I solve</a>
+        <a href="/tea">Tea</a>
+        <a href="/about">About</a>
+        <a href="/colophon">Colophon</a>
+        <a href="/rss.xml">RSS</a>
+        <a href={`https://github.com/${site.github}`}>GitHub</a>
+        {site.email && <a href={`mailto:${site.email}`}>{site.email}</a>}
+        {site.links.map((l) => <a href={l.url} rel="noopener">{l.label}</a>)}
+        <a href="/admin" rel="nofollow">admin</a>
+      </nav>
       <p class="badge-row">
         {aiAssisted
-          ? <a class="human-badge ai" href="/human" title="An AI helped draft this post. I edited it and stand behind it.">Drafted with AI help, edited by me</a>
+          ? <a class="human-badge ai" href="/human" title="A tool helped draft this post. I edited it and stand behind it.">Drafted with help, edited by me</a>
           : <HumanBadge />}
       </p>
-      <a href={`mailto:${site.email}`}>{site.email}</a>{" · "}
-      <a href="/rss.xml">rss</a>{" · "}
-      <a href={`https://github.com/${site.github}`}>github</a>
-      {site.links.map((l) => <>{" · "}<a href={l.url} rel="noopener">{l.label}</a></>)}
-      {" · "}<a href="/admin" rel="nofollow">admin</a>
+      <p class="meta">Last updated {new Date().toISOString().slice(0, 10)} · Thanks for stopping by.</p>
     </footer>
   </body>
 </html>

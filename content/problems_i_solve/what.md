@@ -2,6 +2,7 @@
 title: The weeks nobody sees
 date: 2026-12-07
 summary: bjh
+draft: true
 ---
 
 I've been wearing an Oura ring for a while now. Every morning I'd open the app, look at my sleep score, and get on with my day. 82, fine. 71, hm. Then I'd forget about it.

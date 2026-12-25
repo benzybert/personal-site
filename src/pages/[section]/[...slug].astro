@@ -16,7 +16,7 @@ const section = getSection(sectionOf(post))!;
 const { Content } = await render(post);
 ---
 <Base title={post.data.title} description={post.data.summary} aiAssisted={post.data.ai_assisted}>
-  <article>
+  <article dir={post.data.lang === "he" ? "rtl" : "ltr"} lang={post.data.lang}>
     <h1>{post.data.title}</h1>
     <p class="meta">
       <time datetime={post.data.date.toISOString()}>{fmtDate(post.data.date)}</time>{" · "}
@@ -24,11 +24,8 @@ const { Content } = await render(post);
     </p>
     <Content />
     {post.data.ai_assisted && (
-      <p class="authorship"><a class="human-badge ai" href="/human" title="An AI helped draft this post. I edited it and stand behind it.">Drafted with AI help, edited by me</a></p>
+      <p class="authorship"><a class="human-badge ai" href="/human" title="A tool helped draft this post. I edited it and stand behind it.">Drafted with help, edited by me</a></p>
     )}
   </article>
-  <hr />
-  <p class="meta">
-    Thoughts? <a href={`mailto:${site.email}?subject=${encodeURIComponent("Re: " + post.data.title)}`}>Email me</a> — I read everything.
-  </p>
+  {site.email && (<><hr /><p class="meta">Thoughts? <a href={`mailto:${site.email}?subject=${encodeURIComponent("Re: " + post.data.title)}`}>Email me</a> — I read everything.</p></>)}
 </Base>
