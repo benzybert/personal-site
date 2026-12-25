@@ -10,11 +10,34 @@ Prefer files? Add one markdown file to `content/writing/` (or `content/notes/`),
 
 The `/now` page is `content/pages/now.md` — edit it whenever life changes, and bump its `updated:` date.
 
+### If you post by file: copy this template
+
+The file name becomes the URL (`content/notes/tea-today.md` → `/notes/tea-today`), so use short English words with dashes. `title` and `date` are required — without them the build fails and nothing goes live. Everything else is optional.
+
+```markdown
+---
+title: "Your title"
+date: 2026-12-25
+summary: "One line shown in lists."
+lang: en
+---
+
+Your text here.
+```
+
+- Hebrew post: set `lang: he` and it renders right-to-left.
+- Not ready? Add `draft: true` — it stays out of the site and RSS until you remove that line.
+- **Content I liked:** same template in `content/liked/`, and put the link in the body: `[Title](https://…) — why you liked it, in a line or two.`
+
+### Forgot the admin password?
+
+It is the `ADMIN_PASSWORD` environment variable in Vercel: project → **Settings → Environment Variables** → edit `ADMIN_PASSWORD`, then **Deployments → ⋯ → Redeploy**. There is no email reset; the password only exists there (and wherever you saved it). Tip: save it in your password manager and bookmark `/admin` on your phone.
+
 A small, fast, text-first personal website inspired by [sive.rs](https://sive.rs), plus a private admin where you write posts and get writing ideas from your own life (Todoist, Gmail, Calendar, GitHub).
 
 ```
 /                    home: intro + sections + latest posts
-/blog  /tea  /fermentations  /problems_i_solve   one folder of markdown each
+/writing  /notes  /liked  /problems_i_solve  /tea   one folder of markdown each
 /now                 what you're focused on now
 /rss.xml             feed of everything
 /admin               private: write, edit, get ideas
@@ -42,7 +65,7 @@ In the editor, click **📦 Import** (or drop the file onto the text box). It ta
 
 ## "Written by a human" badge
 
-Every page shows a "Written by a human, not by AI" badge linking to `/human` (edit it in the admin under Pages). If AI helped write a post, tick **AI helped write this** in the editor and that post shows "Drafted with AI help, edited by me" instead. Posts sent in by an assistant through `/api/v1` are ticked automatically; untick it once you've rewritten one yourself.
+Every page shows a "Written by a human" badge linking to `/human` (edit it in the admin under Pages). If AI helped write a post, tick **AI helped write this** in the editor and that post shows "Drafted with AI help, edited by me" instead. Posts sent in by an assistant through `/api/v1` are ticked automatically; untick it once you've rewritten one yourself.
 
 ## Audiences (a LinkedIn version of the site)
 
@@ -79,7 +102,6 @@ Locally, with no `GITHUB_TOKEN` set, the admin saves straight into `./content`.
 - **Home page intro:** `content/pages/home.md` (or in the admin, under Pages)
 - **/now page:** `content/pages/now.md`
 - **Look:** `src/styles/site.css` (a single short file)
-- **The example posts:** delete them or overwrite them
 
 **Add a section** (for example `/books`): open `/admin/sections`, click **+ Add a section**, then **Save**. It gets a page, a nav link, RSS entries and a place in the editor. Removing a section that still has posts asks where to move them, and everything happens in one commit.
 
