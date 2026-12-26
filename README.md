@@ -8,6 +8,10 @@
 
 Prefer files? Add one markdown file to `content/writing/` (or `content/notes/`), copy the frontmatter from an existing post, commit, push. Same result. **Content I liked:** one file per saved thing in `content/liked/` — paste the link, write your take in a line or two, save. Same 3 steps in the admin, section "Content I liked".
 
+## Two layouts, same content
+
+The header has two buttons: **retro simple** (plain, old-fashioned) and **pretty** (dark, editorial). They are only skins — the same markdown posts, notes, and pages render in both, so you post once and both update. The choice is remembered in the visitor's browser; `?layout=pretty` or `?layout=retro` on any URL picks one directly. Retro styles live in `src/styles/site.css`, pretty in `src/styles/pretty.css`.
+
 The `/now` page is `content/pages/now.md` — edit it whenever life changes, and bump its `updated:` date.
 
 ### If you post by file: copy this template

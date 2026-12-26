@@ -1,5 +1,6 @@
 ---
 import "../styles/site.css";
+import "../styles/pretty.css";
 import { site } from "../../site.config";
 import HumanBadge from "../components/HumanBadge.astro";
 import Analytics from "@vercel/analytics/astro";
@@ -15,6 +16,21 @@ const current = "/" + (Astro.url.pathname.split("/")[1] ?? "");
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>
+      // Two layouts, same content: "retro" (plain, old-fashioned) and "pretty"
+      // (dark editorial). ?layout=pretty|retro picks one and remembers it;
+      // the header buttons do the same. Default is retro.
+      try {
+        var q = new URLSearchParams(location.search), pick = (q.get("layout") || "").toLowerCase();
+        if (pick === "pretty" || pick === "retro") {
+          localStorage.setItem("site-layout", pick);
+          q.delete("layout");
+          history.replaceState(history.state, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+        }
+        document.documentElement.dataset.layout =
+          localStorage.getItem("site-layout") === "pretty" ? "pretty" : "retro";
+      } catch (e) { document.documentElement.dataset.layout = "retro"; }
+    </script>
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
@@ -72,7 +88,7 @@ const current = "/" + (Astro.url.pathname.split("/")[1] ?? "");
     </script>
     <Analytics />
   </head>
-  <body>
+  <body data-page={Astro.url.pathname === "/" ? "home" : "page"}>
     <header class="site-header">
       <a class="home" href="/">{site.name}</a>
       <nav>
@@ -81,6 +97,10 @@ const current = "/" + (Astro.url.pathname.split("/")[1] ?? "");
         ))}
         <a href="/now" aria-current={current === "/now" ? "page" : undefined}>/now</a>
       </nav>
+      <span class="layout-toggle" role="group" aria-label="Layout">
+        <button type="button" data-set-layout="retro">retro simple</button>
+        <button type="button" data-set-layout="pretty">pretty</button>
+      </span>
     </header>
     <main><slot /></main>
     <footer class="site-footer">
@@ -106,5 +126,24 @@ const current = "/" + (Astro.url.pathname.split("/")[1] ?? "");
       </p>
       <p class="meta">Last updated {new Date().toISOString().slice(0, 10)} · Thanks for stopping by.</p>
     </footer>
+    <script is:inline>
+      (function () {
+        var buttons = document.querySelectorAll("[data-set-layout]");
+        function mark() {
+          var cur = document.documentElement.dataset.layout || "retro";
+          buttons.forEach(function (b) {
+            b.setAttribute("aria-pressed", b.dataset.setLayout === cur ? "true" : "false");
+          });
+        }
+        buttons.forEach(function (b) {
+          b.addEventListener("click", function () {
+            document.documentElement.dataset.layout = b.dataset.setLayout;
+            try { localStorage.setItem("site-layout", b.dataset.setLayout); } catch (e) {}
+            mark();
+          });
+        });
+        mark();
+      })();
+    </script>
   </body>
 </html>

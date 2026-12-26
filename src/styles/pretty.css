@@ -1,0 +1,113 @@
+/* "pretty" layout: dark editorial, same content as retro.
+   Everything is scoped under html[data-layout="pretty"] so the retro
+   layout (site.css) is untouched. Content stays markdown; this file
+   is only a template skin. */
+
+.chrome-ring { display: none; }
+
+/* toggle buttons, both layouts */
+.layout-toggle { display: inline-flex; gap: .35rem; margin-left: auto; }
+.layout-toggle button {
+  font: inherit; font-size: .78rem; cursor: pointer;
+  padding: .15rem .6rem; border-radius: 99px;
+  border: 1px solid var(--rule); background: transparent; color: var(--muted);
+}
+.layout-toggle button[aria-pressed="true"] {
+  color: var(--bg); background: var(--text); border-color: var(--text);
+}
+
+/* retro: lean a touch more old-fashioned */
+html[data-layout="retro"] .site-header nav a,
+html[data-layout="retro"] .site-footer .directory a {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: .85em;
+}
+html[data-layout="retro"] ul.posts time {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* ---------- pretty ---------- */
+html[data-layout="pretty"] {
+  --text: #f2f0ea;
+  --muted: #a49e92;
+  --link: #e8c07d;
+  --visited: #c9a86a;
+  --bg: #0b0b0d;
+  --rule: #2a2a2e;
+  --accent: linear-gradient(120deg, #e8c07d, #d98cb3 55%, #8ab4f8);
+}
+html[data-layout="pretty"] body {
+  max-width: 46rem;
+  padding-top: 1.2rem;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  background:
+    radial-gradient(60rem 30rem at 80% -10%, rgb(217 140 179 / .10), transparent 60%),
+    radial-gradient(50rem 26rem at 0% 0%, rgb(138 180 248 / .08), transparent 60%),
+    var(--bg);
+}
+html[data-layout="pretty"] .site-header {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  text-transform: uppercase; letter-spacing: .08em; font-size: .78rem;
+  border-bottom: 1px solid var(--rule); padding-bottom: 1rem;
+}
+html[data-layout="pretty"] .site-header .home { letter-spacing: .14em; }
+html[data-layout="pretty"] .layout-toggle button { text-transform: uppercase; letter-spacing: .08em; }
+html[data-layout="pretty"] .layout-toggle button[aria-pressed="true"] {
+  background: var(--accent); border-color: transparent; color: #141114; font-weight: 700;
+}
+
+/* chrome ring hero, home only */
+html[data-layout="pretty"] body[data-page="home"] .chrome-ring {
+  display: block; width: 9rem; height: 9rem; margin: 2.5rem auto 1.5rem;
+  border-radius: 50%;
+  background: conic-gradient(from 210deg, #3a3a40, #e8e6df 18%, #55555e 34%, #f4f1e8 50%, #2c2c31 66%, #cfccc2 82%, #3a3a40);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 14px), #000 calc(100% - 13px));
+          mask: radial-gradient(farthest-side, transparent calc(100% - 14px), #000 calc(100% - 13px));
+  filter: drop-shadow(0 10px 28px rgb(0 0 0 / .55));
+}
+html[data-layout="pretty"] body[data-page="home"] h1 {
+  text-align: center; font-size: 3rem; letter-spacing: -.02em; margin-bottom: .4rem;
+}
+html[data-layout="pretty"] body[data-page="home"] main > .meta { text-align: center; }
+html[data-layout="pretty"] h1 { font-size: 2.1rem; letter-spacing: -.015em; }
+html[data-layout="pretty"] h2 {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  text-transform: uppercase; letter-spacing: .12em; font-size: .95rem;
+}
+html[data-layout="pretty"] h2::before {
+  content: ""; display: inline-block; width: .55rem; height: .55rem;
+  margin-right: .6rem; border-radius: 50%; background: var(--accent);
+  vertical-align: baseline;
+}
+
+/* editorial frames */
+html[data-layout="pretty"] .now-block,
+html[data-layout="pretty"] dl.sections > div,
+html[data-layout="pretty"] ul.topics li,
+html[data-layout="pretty"] ul.posts li {
+  border: 1px solid var(--rule); border-radius: 14px;
+  padding: 1rem 1.2rem; background: rgb(255 255 255 / .025);
+}
+html[data-layout="pretty"] .now-block { border-left: 1px solid var(--rule); }
+html[data-layout="pretty"] ul.topics { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .8rem; }
+html[data-layout="pretty"] ul.topics li { margin: 0; align-items: flex-start; }
+html[data-layout="pretty"] ul.topics svg { color: #e8c07d; width: 26px; height: 26px; }
+html[data-layout="pretty"] dl.sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .8rem; }
+html[data-layout="pretty"] dl.sections dt { margin-top: 0; }
+html[data-layout="pretty"] ul.posts li { margin-bottom: .8rem; }
+html[data-layout="pretty"] article img { border-radius: 14px; border: 1px solid var(--rule); }
+html[data-layout="pretty"] a { text-decoration: none; }
+html[data-layout="pretty"] a:hover { text-decoration: underline; text-underline-offset: 3px; }
+html[data-layout="pretty"] .site-footer {
+  border-top: 1px solid var(--rule);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  text-transform: uppercase; letter-spacing: .06em; font-size: .72rem;
+}
+html[data-layout="pretty"] .human-badge { border-color: var(--rule); }
+html[data-layout="pretty"] article[dir="rtl"] { text-align: right; }
+
+@media (max-width: 640px) {
+  html[data-layout="pretty"] body[data-page="home"] h1 { font-size: 2.3rem; }
+  html[data-layout="pretty"] body[data-page="home"] .chrome-ring { width: 6.5rem; height: 6.5rem; }
+  .layout-toggle { margin-left: 0; }
+}

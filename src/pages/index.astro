@@ -36,6 +36,7 @@ const icons: Record<string, string> = {
 const others = (ids: string[]) => audiences.map((a) => a.id).filter((id) => !ids.includes(id));
 ---
 <Base>
+  <div class="chrome-ring" aria-hidden="true"></div>
   <h1>I'm Ben</h1>
   <p class="meta" data-vis={visAttr(others(withTagline.map((a) => a.id)))}>{audiences[0].tagline || site.tagline}</p>
   {withTagline.map((a) => <p class="meta" data-vis={a.id}>{a.tagline}</p>)}
